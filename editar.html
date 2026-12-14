@@ -277,6 +277,9 @@
   .prog-btn { display: inline-flex; align-items: center; gap: .4rem; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--surface); color: var(--accent); padding: .35rem .7rem; font-size: .875rem; font-weight: 700; cursor: pointer; font-family: inherit; min-height: 2rem; margin-left: .5rem; }
   .prog-btn svg { width: 1rem; height: 1rem; flex-shrink: 0; }
   .prog-btn:active { background: var(--surface-alt); }
+  .cal-els { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: 1rem; }
+  .cal-el { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: .35rem .8rem; font-family: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+  .cal-el.ativa { background: #0d9488; border-color: #0d9488; color: #fff; }
   .cal-nav { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
   .cal-mes { font-size: 1.25rem; text-transform: capitalize; margin: 0 .25rem; }
   .cal-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; margin-top: .75rem; }
@@ -3383,7 +3386,17 @@ async function exportExcel(kind, btn) {
 var LEITURA = [];
 var calMes = null; /* {ano, mes} exibido */
 var calDiaSel = null; /* "yyyy-mm-dd" */
-var leituraPrevia = null; /* linhas lidas do arquivo/foto aguardando confirmação */
+var leituraPrevia = null;
+var calEL = "todos"; /* filtro de EL do Calendário */
+var LOC_EL_OUTROS = {"1400": "Conceição do Coité", "1403": "Conceição do Coité", "1407": "Conceição do Coité", "1408": "Conceição do Coité", "1628": "Conceição do Coité", "371": "Conceição do Coité", "391": "Conceição do Coité", "392": "Conceição do Coité", "394": "Conceição do Coité", "506": "Conceição do Coité", "635": "Conceição do Coité", "636": "Conceição do Coité", "637": "Conceição do Coité", "702": "Conceição do Coité", "733": "Conceição do Coité", "742": "Conceição do Coité", "743": "Conceição do Coité", "746": "Conceição do Coité", "747": "Conceição do Coité", "748": "Conceição do Coité", "749": "Conceição do Coité", "750": "Conceição do Coité", "751": "Conceição do Coité", "752": "Conceição do Coité", "753": "Conceição do Coité", "772": "Conceição do Coité", "774": "Conceição do Coité", "787": "Conceição do Coité", "797": "Conceição do Coité", "854": "Conceição do Coité", "855": "Conceição do Coité", "856": "Conceição do Coité", "857": "Conceição do Coité", "858": "Conceição do Coité", "875": "Conceição do Coité", "876": "Conceição do Coité", "877": "Conceição do Coité", "878": "Conceição do Coité", "879": "Conceição do Coité", "880": "Conceição do Coité", "882": "Conceição do Coité", "883": "Conceição do Coité", "884": "Conceição do Coité", "885": "Conceição do Coité", "886": "Conceição do Coité", "1404": "Riachão do Jacuípe", "1405": "Riachão do Jacuípe", "1508": "Riachão do Jacuípe", "1522": "Riachão do Jacuípe", "1523": "Riachão do Jacuípe", "1658": "Riachão do Jacuípe", "1659": "Riachão do Jacuípe", "39": "Riachão do Jacuípe", "497": "Riachão do Jacuípe", "498": "Riachão do Jacuípe", "499": "Riachão do Jacuípe", "500": "Riachão do Jacuípe", "501": "Riachão do Jacuípe", "502": "Riachão do Jacuípe", "503": "Riachão do Jacuípe", "504": "Riachão do Jacuípe", "505": "Riachão do Jacuípe", "649": "Riachão do Jacuípe", "668": "Riachão do Jacuípe", "682": "Riachão do Jacuípe", "711": "Riachão do Jacuípe", "723": "Riachão do Jacuípe", "783": "Riachão do Jacuípe", "784": "Riachão do Jacuípe", "785": "Riachão do Jacuípe", "786": "Riachão do Jacuípe", "790": "Riachão do Jacuípe", "859": "Riachão do Jacuípe", "870": "Riachão do Jacuípe", "929": "Riachão do Jacuípe", "930": "Riachão do Jacuípe", "955": "Riachão do Jacuípe", "956": "Riachão do Jacuípe", "981": "Riachão do Jacuípe", "1480": "São Domingos", "190": "São Domingos", "495": "São Domingos", "630": "São Domingos", "693": "São Domingos", "694": "São Domingos", "780": "São Domingos", "843": "São Domingos", "1033": "Serrinha", "1086": "Serrinha", "14": "Serrinha", "1476": "Serrinha", "1511": "Serrinha", "1633": "Serrinha", "230": "Serrinha", "524": "Serrinha", "525": "Serrinha", "526": "Serrinha", "527": "Serrinha", "529": "Serrinha", "530": "Serrinha", "531": "Serrinha", "532": "Serrinha", "533": "Serrinha", "794": "Serrinha", "795": "Serrinha", "796": "Serrinha", "802": "Serrinha", "804": "Serrinha", "805": "Serrinha", "808": "Serrinha", "809": "Serrinha", "810": "Serrinha", "811": "Serrinha", "812": "Serrinha", "813": "Serrinha", "814": "Serrinha", "815": "Serrinha", "816": "Serrinha", "817": "Serrinha", "818": "Serrinha", "819": "Serrinha", "820": "Serrinha", "821": "Serrinha", "822": "Serrinha", "823": "Serrinha", "825": "Serrinha", "826": "Serrinha", "828": "Serrinha", "830": "Serrinha", "831": "Serrinha", "832": "Serrinha", "833": "Serrinha", "834": "Serrinha", "1389": "Valente", "1390": "Valente", "1391": "Valente", "1396": "Valente", "1398": "Valente", "66": "Valente", "724": "Valente", "725": "Valente", "863": "Valente", "864": "Valente", "865": "Valente", "866": "Valente", "1409": "Teofilândia", "1410": "Teofilândia", "303": "Teofilândia", "304": "Teofilândia", "435": "Teofilândia", "528": "Teofilândia", "703": "Teofilândia", "704": "Teofilândia", "705": "Teofilândia", "798": "Teofilândia", "799": "Teofilândia", "800": "Teofilândia", "801": "Teofilândia", "803": "Teofilândia", "806": "Teofilândia", "807": "Teofilândia", "824": "Teofilândia", "827": "Teofilândia", "829": "Teofilândia", "835": "Teofilândia", "836": "Teofilândia", "837": "Teofilândia", "838": "Teofilândia", "839": "Teofilândia", "840": "Teofilândia", "979": "Teofilândia", "980": "Teofilândia"};
+function elDaLeitura(l) {
+  if (l.el) return l.el;
+  if (typeof LOC_EL !== "undefined" && LOC_EL[l.localidade]) return LOC_EL[l.localidade];
+  return LOC_EL_OUTROS[l.localidade] || "Sem EL";
+}
+function leituraFiltrada() {
+  return calEL === "todos" ? LEITURA : LEITURA.filter(function (l) { return elDaLeitura(l) === calEL; });
+} /* linhas lidas do arquivo/foto aguardando confirmação */
 var DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 var DIAS_SEMANA_CURTO = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 var MESES_NOME = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -3394,13 +3407,16 @@ function dataISO(ano, mes, dia) {
   return ano + "-" + String(mes + 1).padStart(2, "0") + "-" + String(dia).padStart(2, "0");
 }
 function leituraDoDia(iso) {
+  return leituraFiltrada().filter(function (l) { return l.data === iso; });
+}
+function leituraDoDiaTodas(iso) {
   return LEITURA.filter(function (l) { return l.data === iso; });
 }
 /* Equipes (do cadastro) que estão na leitura numa data: casa pelo nome
    da pessoa, sem acento/caixa. Devolve {codigoEquipe: totalMatriculas}. */
 function equipesNaLeitura(iso) {
   var mapa = {};
-  leituraDoDia(iso).forEach(function (l) {
+  leituraDoDiaTodas(iso).forEach(function (l) {
     var nome = normKey(l.leiturista);
     equipesCadastro.forEach(function (e) {
       if (normKey(e.nome) === nome || normKey(e.nome).indexOf(nome) === 0 || nome.indexOf(normKey(e.nome)) === 0) {
@@ -3458,7 +3474,7 @@ function renderCalendario(now) {
   var primeiro = new Date(ano, mes, 1);
   var diasNoMes = new Date(ano, mes + 1, 0).getDate();
   var inicioGrade = (primeiro.getDay() + 6) % 7; /* segunda = 0 */
-  var totalLeiturasMes = LEITURA.filter(function (l) {
+  var totalLeiturasMes = leituraFiltrada().filter(function (l) {
     return l.data.slice(0, 7) === ano + "-" + String(mes + 1).padStart(2, "0");
   }).length;
   var html = '<header class="view-head"><p class="day">' + esc(dayFmt.format(hoje)) + "</p>" +
@@ -3468,6 +3484,16 @@ function renderCalendario(now) {
       ? "Cronograma carregado: " + LEITURA.length + " linhas, de " + fmtDataCurta(LEITURA[0].data) + " a " + fmtDataCurta(LEITURA[LEITURA.length - 1].data) + "."
       : "Nenhum cronograma carregado ainda — suba o Excel ou a foto abaixo.") + "</p></header>";
 
+  var elsPresentes = {};
+  LEITURA.forEach(function (l) { elsPresentes[elDaLeitura(l)] = (elsPresentes[elDaLeitura(l)] || 0) + 1; });
+  var listaELs = Object.keys(elsPresentes).sort();
+  if (calEL !== "todos" && listaELs.indexOf(calEL) < 0) calEL = "todos";
+  html += '<div class="cal-els" role="group" aria-label="Filtrar por escritório local">' +
+    '<button type="button" class="cal-el' + (calEL === "todos" ? " ativa" : "") + '" data-cal-el="todos">Todos os ELs</button>' +
+    listaELs.map(function (el) {
+      return '<button type="button" class="cal-el' + (calEL === el ? " ativa" : "") + '" data-cal-el="' + esc(el) + '">' +
+        esc(el) + "</button>";
+    }).join("") + "</div>";
   html += '<div class="cal-nav">' +
     '<button type="button" class="back-btn" data-cal-nav="-12" aria-label="Ano anterior">« ' + (ano - 1) + "</button>" +
     '<button type="button" class="back-btn" data-cal-nav="-1" aria-label="Mês anterior">‹</button>' +
@@ -3530,7 +3556,7 @@ function renderCalendario(now) {
       Object.keys(porPessoa).sort().map(function (nome) {
         var p = porPessoa[nome];
         var detalhe = p.linhas.map(function (l) {
-          return esc(l.nomeLocalidade ? soften(l.nomeLocalidade) : locLabel(l.localidade)) +
+          return esc(elDaLeitura(l)) + " · " + esc(l.nomeLocalidade ? soften(l.nomeLocalidade) : locLabel(l.localidade)) +
             " (" + esc(l.localidade) + ") setor " + esc(l.setor) +
             " · roteiros " + esc(l.roteiros) +
             (l.matriculas ? " · " + l.matriculas + " matrículas" : "");
@@ -3555,6 +3581,12 @@ function renderCalendario(now) {
       '<div class="cfg-form"><div class="fgrid">' +
       '<div><label for="leituraAno">Ano do cronograma</label>' +
       '<input id="leituraAno" type="number" inputmode="numeric" value="' + hoje.getFullYear() + '" /></div>' +
+      '<div><label for="leituraEL">EL deste cronograma</label>' +
+      '<input id="leituraEL" list="leituraELs" placeholder="Ex.: Capim Grosso" />' +
+      '<datalist id="leituraELs">' +
+      ["Capim Grosso", "Mairi", "Quixabeira", "Várzea do Poço", "Serrinha", "Conceição do Coité", "Riachão do Jacuípe", "Teofilândia", "Valente", "São Domingos"].map(function (el) {
+        return '<option value="' + el + '"></option>';
+      }).join("") + "</datalist></div>" +
       '<div><label for="leituraArquivo">Arquivo Excel ou foto</label>' +
       '<input id="leituraArquivo" type="file" accept=".xlsx,.xls,.csv,image/*" /></div>' +
       "</div></div>" +
@@ -3627,10 +3659,10 @@ function renderLeituraPrevia() {
     leituraPrevia.length + " linhas em " + listaDatas.length + " dia(s): " +
     esc(listaDatas.map(fmtDataCurta).join(", ")) +
     ". Confira abaixo — se estiver certo, toque em Gravar cronograma.</p>" +
-    '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Leiturista</th>' +
+    '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>EL</th><th>Leiturista</th>' +
     "<th>Localidade</th><th>Setor</th><th>Roteiros</th><th>Matrículas</th></tr></thead><tbody>" +
     leituraPrevia.map(function (l) {
-      return "<tr><td>" + esc(fmtDataCurta(l.data)) + "</td><td>" + esc(l.leiturista) + "</td>" +
+      return "<tr><td>" + esc(fmtDataCurta(l.data)) + "</td><td>" + esc(elDaLeitura(l)) + "</td><td>" + esc(l.leiturista) + "</td>" +
         "<td>" + esc(l.nomeLocalidade ? soften(l.nomeLocalidade) + " (" + l.localidade + ")" : l.localidade) + "</td>" +
         "<td>" + esc(l.setor) + "</td><td>" + esc(l.roteiros) + "</td>" +
         "<td>" + (l.matriculas || "—") + "</td></tr>";
@@ -3660,6 +3692,12 @@ function gravarLeitura() {
     if (st) { st.textContent = "Não foi possível falar com o servidor."; st.className = "cfg-status err"; }
   });
 }
+function aplicarELPrevia(linhas) {
+  var campo = $("leituraEL");
+  var el = campo ? campo.value.trim() : "";
+  if (el) linhas.forEach(function (l) { if (!l.el) l.el = el; });
+  return linhas;
+}
 function tratarArquivoLeitura(file) {
   var st = $("leituraStatus");
   var ano = parseInt(($("leituraAno") || {}).value, 10) || new Date().getFullYear();
@@ -3675,7 +3713,7 @@ function tratarArquivoLeitura(file) {
         falhar("Não consegui entender a foto. Tente uma foto mais nítida, o arquivo Excel, ou mande a foto para o Jarvis no WhatsApp que ele lança para você.");
         return;
       }
-      leituraPrevia = linhas;
+      leituraPrevia = aplicarELPrevia(linhas);
       if (st) { st.textContent = "Foto lida. Confira a prévia com atenção — foto pode trocar números."; st.className = "cfg-status ok"; }
       renderLeituraPrevia();
     }).catch(function () {
@@ -3696,7 +3734,7 @@ function tratarArquivoLeitura(file) {
       falhar("Não achei o cronograma nesse arquivo. Confira se é a planilha com Grupo, Leiturista, Localidade, Setor e Roteiros.");
       return;
     }
-    leituraPrevia = todas;
+    leituraPrevia = aplicarELPrevia(todas);
     if (st) { st.textContent = "Arquivo lido. Confira a prévia antes de gravar."; st.className = "cfg-status ok"; }
     renderLeituraPrevia();
   }).catch(function () { falhar("Não consegui abrir esse arquivo."); });
@@ -3719,6 +3757,12 @@ function parseCronogramaTexto(texto, ano) {
   return parseCronogramaLinhas(rows, ano);
 }
 document.addEventListener("click", function (e) {
+  var chipEL = e.target && e.target.closest ? e.target.closest("[data-cal-el]") : null;
+  if (chipEL) {
+    calEL = chipEL.getAttribute("data-cal-el");
+    renderCalendario(Date.now());
+    return;
+  }
   var nav = e.target && e.target.closest ? e.target.closest("[data-cal-nav],[data-cal-dia],[data-cal-hoje]") : null;
   if (!nav) return;
   if (nav.hasAttribute("data-cal-hoje")) {
