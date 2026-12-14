@@ -2893,6 +2893,161 @@ function majoracaoFaixa(vezes) {
   return vezes + "x";
 }
 var MAJORACAO_FAIXAS = ["1x", "2x", "3x", "4x", "5x ou mais"];
+/* ---------- execução e majoração por período (dia/semana/mês) ----------
+   Usa a data real de execução (planilha de executados): início =
+   última tramitação, fim = encerramento. Majoração da SS executada =
+   quantos prazos completos venceram entre o início e o fim. */
+var grafPeriodo = "mes";
+var grafRef = null; /* Date de referência do período exibido */
+function periodoGrafico(now) {
+  var ref = grafRef ? new Date(grafRef) : new Date(now);
+  var ini, fim, rotulo;
+  if (grafPeriodo === "dia") {
+    ini = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+    fim = new Date(ini.getTime() + 86400000);
+    rotulo = DIAS_SEMANA[ini.getDay()] + ", " + ini.getDate() + " de " + MESES_NOME[ini.getMonth()] + " de " + ini.getFullYear();
+  } else if (grafPeriodo === "semana") {
+    var seg = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+    seg.setDate(seg.getDate() - ((seg.getDay() + 6) % 7));
+    ini = seg;
+    fim = new Date(ini.getTime() + 7 * 86400000);
+    var dom = new Date(fim.getTime() - 86400000);
+    rotulo = "semana de " + ini.getDate() + "/" + (ini.getMonth() + 1) + " a " +
+      dom.getDate() + "/" + (dom.getMonth() + 1) + "/" + dom.getFullYear();
+  } else {
+    ini = new Date(ref.getFullYear(), ref.getMonth(), 1);
+    fim = new Date(ref.getFullYear(), ref.getMonth() + 1, 1);
+    rotulo = MESES_NOME[ini.getMonth()] + " de " + ini.getFullYear();
+  }
+  return { ini: ini.getTime(), fim: fim.getTime(), rotulo: rotulo };
+}
+function fmtDuracao(ms) {
+  if (ms == null || isNaN(ms)) return "—";
+  var sinal = ms < 0 ? "-" : "";
+  var abs = Math.abs(ms);
+  var dias = Math.floor(abs / 86400000);
+  var horas = Math.floor((abs % 86400000) / 3600000);
+  var min = Math.floor((abs % 3600000) / 60000);
+  if (dias > 0) return sinal + dias + "d " + horas + "h";
+  if (horas > 0) return sinal + horas + "h " + min + "min";
+  return sinal + min + "min";
+}
+function execucaoPeriodoHTML(list, now) {
+  var per = periodoGrafico(now);
+  var exec = list.filter(function (s) {
+    return s.done && s.done >= per.ini && s.done < per.fim;
+  }).map(function (s) {
+    return {
+      s: s,
+      vezes: majoracaoCount(s, s.done),
+      tempo: s.done - s.tram,
+      atraso: s.done - deadlineFor(s).getTime()
+    };
+  }).sort(function (a, b) { return b.vezes - a.vezes || b.atraso - a.atraso; });
+  var total = exec.length;
+  var noPrazo = exec.filter(function (e) { return e.vezes === 0; }).length;
+  var majoradas = total - noPrazo;
+  var majTotal = exec.reduce(function (a, e) { return a + e.vezes; }, 0);
+  var tempoMedio = total ? exec.reduce(function (a, e) { return a + e.tempo; }, 0) / total : 0;
+  var html = '<section class="chart-card" aria-label="Execução e majoração no período">' +
+    "<h2>Execução e majoração no período</h2>" +
+    '<p class="csub">Início = última tramitação; fim = data real de execução, da planilha de executados. ' +
+    "A majoração de cada SS é quantos prazos completos venceram entre o início e o fim. " +
+    "Sem subir a planilha de executados, a data de conclusão é a do dia em que a SS sumiu das pendentes — e o índice sai distorcido.</p>" +
+    '<div class="cal-els" role="group" aria-label="Período">' +
+    [["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"]].map(function (p) {
+      return '<button type="button" class="cal-el' + (grafPeriodo === p[0] ? " ativa" : "") +
+        '" data-graf-periodo="' + p[0] + '">' + p[1] + "</button>";
+    }).join("") +
+    '<button type="button" class="back-btn" data-graf-nav="-1" aria-label="Período anterior">‹</button>' +
+    '<strong style="align-self:center;text-transform:capitalize">' + esc(per.rotulo) + "</strong>" +
+    '<button type="button" class="back-btn" data-graf-nav="1" aria-label="Próximo período">›</button>' +
+    '<button type="button" class="back-btn" data-graf-nav="0">Atual</button></div>';
+  if (!total) {
+    html += '<p class="cal-falta">⚠ Nenhuma SS executada neste período no painel. ' +
+      "Suba a planilha de executados na aba Planilhas para alimentar estes índices com a data real de execução.</p></section>";
+    return html;
+  }
+  html += '<section class="chart-tiles" style="margin-top:1rem" aria-label="Resumo do período">' +
+    [
+      ["Executadas", total, "SS concluídas no período"],
+      ["No prazo", noPrazo + " (" + pct(noPrazo, total) + ")", "sem nenhuma majoração"],
+      ["Majoradas", majoradas + " (" + pct(majoradas, total) + ")", "com pelo menos 1 majoração"],
+      ["Majorações", majTotal, "renovações de prazo no total"],
+      ["Tempo médio", fmtDuracao(tempoMedio), "da tramitação à execução"]
+    ].map(function (t) {
+      return '<div class="chart-tile"><p class="v">' + esc(String(t[1])) + '</p><p class="l">' +
+        esc(t[0]) + '</p><p class="p">' + esc(t[2]) + "</p></div>";
+    }).join("") + "</section>";
+  function agrupar(chave, rotuloFn) {
+    var mapa = {};
+    exec.forEach(function (e) {
+      var k = chave(e.s) || "__sem";
+      if (!mapa[k]) mapa[k] = { rotulo: rotuloFn(e.s), total: 0, majoradas: 0, maj: 0 };
+      mapa[k].total++;
+      if (e.vezes > 0) mapa[k].majoradas++;
+      mapa[k].maj += e.vezes;
+    });
+    return Object.keys(mapa).map(function (k) { return mapa[k]; })
+      .sort(function (a, b) { return b.maj - a.maj || b.total - a.total; });
+  }
+  function listaGrupos(titulo, grupos) {
+    return "<h3 style=\"margin:1rem 0 .3rem;font-size:1rem\">" + esc(titulo) + "</h3>" +
+      '<ul class="sum-list">' + grupos.map(function (g) {
+        return '<li><span class="sn">' + esc(g.rotulo) + '</span><span class="sv">' +
+          g.total + " executadas · " + g.majoradas + " majoradas (" + pct(g.majoradas, g.total) +
+          ") · <strong>" + g.maj + " majorações</strong></span></li>";
+      }).join("") + "</ul>";
+  }
+  html += listaGrupos("Por EL", agrupar(
+    function (s) { return s.el; },
+    function (s) { return s.el ? "EL " + s.el : "Sem EL"; }));
+  html += listaGrupos("Por equipe", agrupar(
+    function (s) { return displayEquipe(s.eq); },
+    function (s) { return displayEquipe(s.eq) || "Sem equipe"; }));
+  html += listaGrupos("Por tipo de serviço", agrupar(
+    function (s) { return s.tipo; },
+    function (s) { return s.tipo; }));
+  html += '<h3 style="margin:1rem 0 .3rem;font-size:1rem">SS executadas — início, fim e quanto majorou</h3>' +
+    '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>SS</th><th>Serviço</th><th>Localidade</th>' +
+    "<th>Equipe</th><th>Início (tramitação)</th><th>Fim (execução)</th><th>Tempo</th><th>Prazo</th><th>Majoração</th></tr></thead><tbody>" +
+    exec.slice(0, 100).map(function (e) {
+      var s = e.s;
+      return "<tr><td>" + esc(s.os) + "</td><td>" + esc(s.tipo) + "</td>" +
+        "<td>" + esc(locLabel(s.loc)) + "</td>" +
+        "<td>" + esc(displayEquipe(s.eq) || "—") + "</td>" +
+        "<td>" + esc(fmtDateTime(s.tram)) + "</td>" +
+        "<td>" + esc(fmtDateTime(s.done)) + "</td>" +
+        "<td>" + esc(fmtDuracao(e.tempo)) + "</td>" +
+        "<td>" + esc(prazoLabel(s.pt, s.pv)) + "</td>" +
+        '<td>' + (e.vezes > 0
+          ? '<strong style="color:var(--danger)">' + e.vezes + "×</strong> (atraso " + esc(fmtDuracao(e.atraso)) + ")"
+          : '<span style="color:var(--ok);font-weight:600">no prazo</span>') + "</td></tr>";
+    }).join("") + "</tbody></table></div>" +
+    (exec.length > 100 ? '<p class="csub">Mostrando as 100 que mais majoraram, de ' + exec.length + " executadas no período.</p>" : "") +
+    "</section>";
+  return html;
+}
+document.addEventListener("click", function (e) {
+  var btnP = e.target && e.target.closest ? e.target.closest("[data-graf-periodo]") : null;
+  if (btnP) {
+    grafPeriodo = btnP.getAttribute("data-graf-periodo");
+    render();
+    return;
+  }
+  var btnN = e.target && e.target.closest ? e.target.closest("[data-graf-nav]") : null;
+  if (btnN) {
+    var passo = Number(btnN.getAttribute("data-graf-nav")) || 0;
+    if (!passo) { grafRef = null; render(); return; }
+    var ref = grafRef ? new Date(grafRef) : new Date();
+    if (grafPeriodo === "dia") ref.setDate(ref.getDate() + passo);
+    else if (grafPeriodo === "semana") ref.setDate(ref.getDate() + passo * 7);
+    else ref.setMonth(ref.getMonth() + passo);
+    grafRef = ref;
+    render();
+  }
+});
+
 function renderCharts(now) {
   var list = filteredBase();
   var c = countsFrom(list, now);
@@ -2921,6 +3076,7 @@ function renderCharts(now) {
   html += '<section class="chart-tiles" aria-label="Números gerais">' + overall.map(function (o) {
     return '<div class="chart-tile" style="border-top-color:' + o.color + '"><p class="v countdown" style="color:' + o.color + '">' + o.value + '</p><p class="l">' + o.name + '</p><p class="p">' + pct(o.value, total) + " do total</p></div>";
   }).join("") + "</section>";
+  html += execucaoPeriodoHTML(list, now);
   var ariaDonut = "Gráfico de rosca: " + overall.map(function (o) { return o.name + " " + o.value; }).join(", ");
   html += '<section class="chart-card" aria-label="Gráfico de situação geral"><h2>Situação geral</h2>' +
     '<p class="csub">Como as ' + total + ' SS se dividem entre vencidas, vencem hoje, no prazo e concluídas.</p>' +
@@ -5423,15 +5579,17 @@ function detectarTipoPlanilha(rows) {
 }
 var EXEC_ALIASES = {
   ss: ["ss", "os", "ordem", "numero ss", "numero da ss"],
-  tipo: ["tipo", "tipo de servico", "servico"],
+  tipo: ["servico", "tipo de servico", "tipo"],
   conclusao: ["conclusao", "data conclusao", "data de conclusao", "execucao", "data execucao",
     "data de execucao", "finalizacao", "data finalizacao", "baixa", "data baixa", "data fim",
-    "concluida em", "executada em", "dt conclusao", "dt execucao"],
+    "concluida em", "executada em", "dt conclusao", "dt execucao", "encerramento"],
   tramitacao: ["tramitacao", "ultima tramitacao", "abertura", "data abertura"],
   localidade: ["localidade", "cod localidade", "codigo localidade"],
   bairro: ["bairro"],
   endereco: ["endereco", "logradouro", "rua"],
-  equipe: ["equipe"]
+  equipe: ["equipe"],
+  situacao: ["sit da os", "situacao"],
+  numero: ["num do imovel", "numero do imovel", "numero"]
 };
 function rowsToExecutados(rows) {
   if (!rows || !rows.length) return { linhas: [], recusadas: 0 };
@@ -5469,9 +5627,13 @@ function rowsToExecutados(rows) {
     if (tram != null) linha.tramitacao = new Date(tram).toISOString();
     var loc = digitsOnly(g(row, "localidade"));
     if (loc) linha.localidade = loc;
-    if (g(row, "bairro")) linha.bairro = g(row, "bairro");
-    if (g(row, "endereco")) linha.endereco = g(row, "endereco");
+    var bairro = g(row, "bairro").replace(/^\d+\s*-\s*/, "");
+    if (bairro) linha.bairro = bairro;
+    var endereco = g(row, "endereco").replace(/^\d+\s*-\s*/, "");
+    var numero = g(row, "numero");
+    if (endereco) linha.endereco = endereco + (numero && numero !== "0" ? ", " + numero : "");
     if (g(row, "equipe")) linha.equipe = g(row, "equipe");
+    if (/nao\s*executad/i.test(normHeader(g(row, "situacao")))) linha.naoExecutada = true;
     linhas.push(linha);
   }
   return { linhas: linhas, recusadas: recusadas };
@@ -5498,6 +5660,11 @@ function executadosPreviewHTML(parsed) {
     "Nada muda nelas.");
   html += previewListHTML("SS que não estão no painel", novas, fmtLinha,
     "Entram já concluídas, se tiverem tipo e localidade do Lote IV; as demais são recusadas.");
+  var naoExec = parsed.linhas.filter(function (l) { return l.naoExecutada; }).length;
+  if (naoExec > 0) {
+    html += '<p style="margin:.5rem 0 0;font-size:.875rem;color:var(--warn);font-weight:600">' +
+      naoExec + " SS vieram como concluída NÃO executada — também serão marcadas como concluídas.</p>";
+  }
   if (parsed.recusadas > 0) {
     html += '<p style="margin:.5rem 0 0;font-size:.875rem;color:var(--danger);font-weight:600">' +
       parsed.recusadas + " linha(s) recusada(s) (sem número de SS).</p>";
