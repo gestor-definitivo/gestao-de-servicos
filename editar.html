@@ -19,6 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
   body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
@@ -273,6 +274,10 @@
   .rot-bairro { margin: 0; font-size: .875rem; color: var(--dim); }
   .rot-lim { margin: .25rem 0 0; font-size: .875rem; }
   .rot-lim .cd { font-weight: 700; }
+  .prog-btn { display: inline-flex; align-items: center; gap: .4rem; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--surface); color: var(--accent); padding: .35rem .7rem; font-size: .875rem; font-weight: 700; cursor: pointer; font-family: inherit; min-height: 2rem; margin-left: .5rem; }
+  .prog-btn svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+  .prog-btn:active { background: var(--surface-alt); }
+  .rot-row .prog-btn { margin: .45rem 0 0; }
 
   /* ===== Melhorias A–S: selo EL, ícone de tipo, perto de vencer, compacto, filtros fixos, progresso ===== */
   .el-seal { display: inline-flex; align-items: center; border-radius: 999px; padding: .2rem .55rem; font-size: .72rem; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
@@ -1255,11 +1260,11 @@
       <div class="fgrid">
         <div>
           <label for="fLoc">Localidade</label>
-          <input id="fLoc" name="localidade" type="text" placeholder="Ex.: 375 - Capim Grosso" />
+          <select id="fLoc" name="localidade"></select>
         </div>
         <div>
           <label for="fBairro">Bairro</label>
-          <input id="fBairro" name="bairro" type="text" />
+          <input id="fBairro" name="bairro" type="text" list="bairrosDatalist" placeholder="Escolha ou digite" /><datalist id="bairrosDatalist"></datalist>
         </div>
       </div>
       <div>
@@ -1268,7 +1273,7 @@
       </div>
       <div>
         <label for="fEq">Equipe</label>
-        <input id="fEq" name="equipe" type="text" list="equipesDatalist" placeholder="Sigla da equipe (ex.: EQ06CG)" /><datalist id="equipesDatalist"></datalist>
+        <select id="fEq" name="equipe"></select>
       </div>
       <div>
         <label for="fProgData">Programada para (data, opcional)</label>
@@ -1332,6 +1337,34 @@
       <div class="confirm-actions">
         <button type="button" class="dev-primary" id="confirmYes" style="background:var(--danger-solid)">Excluir</button>
         <button type="button" class="dev-secondary" id="confirmNo">Cancelar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-overlay" id="progOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Programar">
+    <div class="sheet-head">
+      <div style="min-width:0">
+        <p class="ss-big" style="font-size:1.35rem" id="progTitle">Programar</p>
+        <p class="tipo-big" style="font-size:.95rem" id="progText"></p>
+      </div>
+      <button type="button" class="sheet-close" data-close-prog aria-label="Fechar">✕</button>
+    </div>
+    <div class="dev-form">
+      <div>
+        <label for="progEquipe">Equipe</label>
+        <select id="progEquipe"></select>
+      </div>
+      <div>
+        <label for="progData">Programar para</label>
+        <input id="progData" type="date" />
+      </div>
+      <p id="progAviso" hidden style="color:var(--warn);font-weight:600;margin:0"></p>
+      <p class="dev-status" id="progStatus" role="status"></p>
+      <div class="dev-actions">
+        <button type="button" class="dev-primary" id="progConfirm">Programar tudo</button>
+        <button type="button" class="dev-secondary" data-close-prog>Cancelar</button>
       </div>
     </div>
   </div>
@@ -2951,62 +2984,352 @@ function groupCountRows(items, keyFn, label) {
   var rows = order.map(function (k) { return map[k]; }).sort(function (a, b) { return b.qtd - a.qtd || String(a.label).localeCompare(String(b.label), "pt-BR"); });
   return [[label, "SS"]].concat(rows.map(function (r) { return [r.label, r.qtd]; }));
 }
-function exportExcel(kind, btn) {
-  if (typeof XLSX === "undefined") { alert("A biblioteca de Excel não carregou. Verifique a conexão e tente de novo."); return; }
+/* ---------- exportação Excel bonita (ExcelJS, no navegador) ----------
+   Mesmo visual da planilha embelezada: aba Painel com cartões nas cores
+   do sistema e gráficos de pizza, aba Resumos consolidada e os Detalhes
+   formatados. Vale para completo, só majoração e só perda. */
+var EXP = {
+  azul: "0B4A73", teal: "0D9488", verm: "C62F2F", ambar: "D97706",
+  verde: "1E7A46", verde2: "12805C", claro: "F4F8FA", destaque: "FFF3E0",
+  paleta: ["0B4A73", "0D9488", "22A06B", "D97706", "C62F2F", "38BDF8",
+           "7C5CBF", "E07B39", "5B6B76", "94A3B8", "0E7490", "65A30D"]
+};
+function expGroup(items, keyFn) {
+  var map = {}, order = [];
+  items.forEach(function (it) {
+    var k = keyFn(it);
+    if (!map[k]) { map[k] = { label: k, qtd: 0 }; order.push(k); }
+    map[k].qtd++;
+  });
+  return order.map(function (k) { return map[k]; })
+    .sort(function (a, b) { return b.qtd - a.qtd || String(a.label).localeCompare(String(b.label), "pt-BR"); });
+}
+function expTop5(rows, curtoFn) {
+  var top = rows.slice(0, 5), resto = rows.slice(5);
+  var out = top.map(function (r) { return { label: curtoFn ? curtoFn(r.label) : r.label, value: r.qtd }; });
+  if (resto.length) {
+    out.push({ label: "Outros", value: resto.reduce(function (a, r) { return a + r.qtd; }, 0) });
+  }
+  return out;
+}
+function expCurtoTipo(t) {
+  var mapa = {
+    "Corte por falta de pagamento": "Corte falta pagto",
+    "Substituição de hidrômetro": "Subst. hidrômetro",
+    "Ligação nova de água": "Ligação nova",
+    "Revisão de ligação cortada": "Revisão lig. cortada",
+    "Religação de ramal normal": "Religação ramal"
+  };
+  return mapa[t] || t;
+}
+/* Desenha pizza/rosca em canvas e devolve PNG base64 (sem o prefixo). */
+function expPiePNG(titulo, rows, rosca) {
+  var W = 780, H = 560, esc = 2;
+  var cv = document.createElement("canvas");
+  cv.width = W * esc; cv.height = H * esc;
+  var ctx = cv.getContext("2d");
+  ctx.scale(esc, esc);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#d7e1e8";
+  ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
+  ctx.fillStyle = "#16232c";
+  ctx.font = "bold 25px Calibri, Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(titulo, W / 2, 42);
+  var total = rows.reduce(function (a, r) { return a + r.value; }, 0) || 1;
+  var cx = 265, cy = 300, raio = 185;
+  var ang = -Math.PI / 2;
+  rows.forEach(function (r, i) {
+    var fatia = (r.value / total) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, raio, ang, ang + fatia);
+    ctx.closePath();
+    ctx.fillStyle = "#" + (r.color || EXP.paleta[i % EXP.paleta.length]);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ang += fatia;
+  });
+  if (rosca) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, raio * 0.55, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+  }
+  /* porcentagens nas fatias */
+  ang = -Math.PI / 2;
+  ctx.font = "bold 19px Calibri, Arial, sans-serif";
+  rows.forEach(function (r) {
+    var fatia = (r.value / total) * Math.PI * 2;
+    var pctTxt = Math.round(r.value / total * 100) + "%";
+    if (r.value / total >= 0.04) {
+      var meio = ang + fatia / 2;
+      var rr = rosca ? raio * 0.78 : raio * 0.62;
+      var x = cx + Math.cos(meio) * rr, y = cy + Math.sin(meio) * rr;
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.fillText(pctTxt, x + 1, y + 7);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(pctTxt, x, y + 6);
+    }
+    ang += fatia;
+  });
+  /* legenda à direita */
+  ctx.textAlign = "left";
+  ctx.font = "19px Calibri, Arial, sans-serif";
+  var ly = 150;
+  rows.forEach(function (r, i) {
+    ctx.fillStyle = "#" + (r.color || EXP.paleta[i % EXP.paleta.length]);
+    ctx.fillRect(500, ly - 14, 18, 18);
+    ctx.fillStyle = "#24313a";
+    var rotulo = r.label + " (" + r.value + ")";
+    while (ctx.measureText(rotulo).width > 245 && rotulo.length > 4) {
+      rotulo = rotulo.slice(0, -2);
+    }
+    ctx.fillText(rotulo, 528, ly + 1);
+    ly += 34;
+  });
+  return cv.toDataURL("image/png").split(",")[1];
+}
+function expEstilo(cel, corFundo, corTexto, tamanho, bold, alinhamento) {
+  if (corFundo) cel.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF" + corFundo } };
+  cel.font = { name: "Calibri", size: tamanho || 11, bold: !!bold, color: { argb: "FF" + (corTexto || "16232C") } };
+  cel.alignment = { horizontal: alinhamento || "left", vertical: "middle", wrapText: true };
+}
+function expTabela(ws, linhaTitulo, coluna, titulo, cabecalho, rows) {
+  ws.mergeCells(linhaTitulo, coluna, linhaTitulo, coluna + 2);
+  var t = ws.getCell(linhaTitulo, coluna);
+  t.value = titulo;
+  expEstilo(t, EXP.teal, "FFFFFF", 12, true);
+  ws.getRow(linhaTitulo).height = 26;
+  cabecalho.forEach(function (h, i) {
+    var c = ws.getCell(linhaTitulo + 1, coluna + i);
+    c.value = h;
+    expEstilo(c, EXP.azul, "FFFFFF", 11, true, "center");
+  });
+  var total = rows.reduce(function (a, r) { return a + r.qtd; }, 0) || 1;
+  rows.forEach(function (r, i) {
+    var linha = linhaTitulo + 2 + i;
+    var fundo = i % 2 === 0 ? EXP.claro : null;
+    var a = ws.getCell(linha, coluna); a.value = r.label; expEstilo(a, fundo, null, 11, false);
+    var b = ws.getCell(linha, coluna + 1); b.value = r.qtd; expEstilo(b, fundo, null, 11, false, "center");
+    var c = ws.getCell(linha, coluna + 2); c.value = r.qtd / total; c.numFmt = "0.0%"; expEstilo(c, fundo, null, 11, false, "center");
+  });
+  return linhaTitulo + 2 + rows.length;
+}
+function expDetalhe(wb, nome, cabecalho, rows, corAba) {
+  var ws = wb.addWorksheet(nome, { properties: { tabColor: corAba } });
+  ws.addRow(cabecalho);
+  rows.forEach(function (r) { ws.addRow(r); });
+  ws.getRow(1).height = 30;
+  ws.getRow(1).eachCell(function (c) { expEstilo(c, EXP.azul, "FFFFFF", 11, true, "center"); });
+  for (var r = 2; r <= rows.length + 1; r++) {
+    ws.getRow(r).eachCell(function (c, col) {
+      expEstilo(c, r % 2 === 0 ? EXP.claro : null, null, 11, false,
+        col > 1 && typeof c.value === "number" ? "center" : "left");
+    });
+  }
+  cabecalho.forEach(function (_, i) {
+    var maior = 12;
+    rows.forEach(function (r) { maior = Math.max(maior, Math.min(46, String(r[i] == null ? "" : r[i]).length + 2)); });
+    ws.getColumn(i + 1).width = maior;
+  });
+  ws.freezePanes = [{ xSplit: 0, ySplit: 1 }];
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: rows.length + 1, column: cabecalho.length } };
+  ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  return ws;
+}
+async function exportExcel(kind, btn) {
+  if (typeof ExcelJS === "undefined") { alert("A biblioteca de Excel não carregou. Verifique a conexão e tente de novo."); return; }
   var now = Date.now();
   var data = exportData(now);
-  var wb = XLSX.utils.book_new();
-  function addSheet(name, aoa) {
-    var ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = aoa[0] ? aoa[0].map(function (_, i) { return { wch: Math.max.apply(null, aoa.map(function (r) { return String(r[i] == null ? "" : r[i]).length; })) + 2 }; }) : [];
-    XLSX.utils.book_append_sheet(wb, ws, name);
+  var c = data.counts;
+  var majTotal = data.maj.reduce(function (a, m) { return a + m.vezes; }, 0);
+  var grupos = {
+    majEL: expGroup(data.maj, function (m) { return m.s.el || "Sem EL"; }),
+    majTipo: expGroup(data.maj, function (m) { return m.s.tipo; }),
+    majLoc: expGroup(data.maj, function (m) { return m.s.loc ? locLabel(m.s.loc) : "Sem localidade"; }),
+    majFaixa: expGroup(data.maj, function (m) { return majoracaoFaixa(m.vezes); }),
+    perdaEL: expGroup(data.perda, function (p) { return p.s.el || "Sem EL"; }),
+    perdaTipo: expGroup(data.perda, function (p) { return p.s.tipo; }),
+    perdaEq: expGroup(data.perda, function (p) { return p.s.eq ? displayEquipe(p.s.eq) : "Sem equipe"; }),
+    perdaLoc: expGroup(data.perda, function (p) { return p.s.loc ? locLabel(p.s.loc) : "Sem localidade"; }),
+    perdaFaixa: expGroup(data.perda, function (p) { return p.faixa; })
+  };
+  var wb = new ExcelJS.Workbook();
+  wb.creator = "Gestor Definitivo";
+
+  /* ---------- aba Painel ---------- */
+  var p = wb.addWorksheet("Painel", { properties: { tabColor: EXP.teal } });
+  p.views = [{ showGridLines: false }];
+  [19, 19, 19, 19, 19, 19].forEach(function (w, i) { p.getColumn(i + 1).width = w; });
+  var tituloKind = kind === "completo" ? "Exportação completa"
+    : kind === "majoracao" ? "Exportação de majoração" : "Exportação de perda de prazos";
+  p.mergeCells(1, 1, 1, 6);
+  var t1 = p.getCell(1, 1); t1.value = "  Gestor Definitivo — Lote IV";
+  expEstilo(t1, EXP.azul, "FFFFFF", 18, true); p.getRow(1).height = 40;
+  p.mergeCells(2, 1, 2, 6);
+  var t2 = p.getCell(2, 1);
+  t2.value = "  " + tituloKind + " · " + fmtDateTime(now) + " · filtro do Quadro aplicado";
+  expEstilo(t2, EXP.teal, "FFFFFF", 11, false); p.getRow(2).height = 24;
+
+  var kpis = kind === "completo" ? [
+    ["Total de SS", c.total, EXP.azul], ["Abertas", c.abertas, EXP.verde2],
+    ["Vencidas", c.vencidas, EXP.verm], ["Vencem hoje", c.hoje, EXP.ambar],
+    ["No prazo", c.prazo, EXP.verde], ["Concluídas", c.concluidas, EXP.teal]
+  ] : kind === "majoracao" ? [
+    ["Total de SS", c.total, EXP.azul], ["Abertas", c.abertas, EXP.verde2],
+    ["SS majoradas", data.maj.length, EXP.ambar], ["Majorações no total", majTotal, EXP.verm],
+    ["Maior majoração", (data.maj.length ? data.maj[0].vezes + "x" : "—"), "7C2D12"],
+    ["Concluídas", c.concluidas, EXP.teal]
+  ] : [
+    ["Total de SS", c.total, EXP.azul], ["Abertas", c.abertas, EXP.verde2],
+    ["Fora do prazo", data.perda.length, EXP.verm], ["Vencem hoje", c.hoje, EXP.ambar],
+    ["No prazo", c.prazo, EXP.verde], ["Concluídas", c.concluidas, EXP.teal]
+  ];
+  kpis.forEach(function (k, i) {
+    var n = p.getCell(4, i + 1); n.value = k[1];
+    expEstilo(n, k[2], "FFFFFF", 26, true, "center");
+    var r = p.getCell(5, i + 1); r.value = k[0];
+    expEstilo(r, k[2], "FFFFFF", 11, true, "center");
+  });
+  p.getRow(4).height = 42; p.getRow(5).height = 22;
+
+  p.mergeCells(7, 1, 7, 6);
+  var dest = p.getCell(7, 1);
+  dest.value = "SS abertas majoradas: " + data.maj.length +
+    "   ·   Majorações no total: " + majTotal +
+    "   ·   SS fora do prazo (perda): " + data.perda.length;
+  expEstilo(dest, EXP.destaque, EXP.azul, 12, true, "center");
+  p.getRow(7).height = 28;
+
+  p.mergeCells(9, 1, 9, 6);
+  var cl = p.getCell(9, 1); cl.value = "Como ler esta planilha";
+  expEstilo(cl, null, EXP.azul, 13, true);
+  [
+    "•  Semáforo do Quadro:  vermelho = vencida · amarelo = vence hoje · verde = no prazo.",
+    "•  Majoração: cada vez que o prazo da SS vence por completo conta 1 majoração (1x, 2x, 3x...). É a renovação do prazo.",
+    "•  Perda: SS aberta já fora do prazo, agrupada por EL, tipo, equipe, localidade e faixa de atraso.",
+    "•  Abas \"Detalhe\": a lista SS por SS. A aba Resumos traz os mesmos números por grupo, com % do total.",
+    "•  Os gráficos abaixo mostram onde o problema está concentrado: EL, tipo de serviço, equipe e faixa de atraso."
+  ].forEach(function (txt, i) {
+    p.mergeCells(10 + i, 1, 10 + i, 6);
+    var cel = p.getCell(10 + i, 1); cel.value = txt;
+    expEstilo(cel, null, "24313A", 11, false);
+    p.getRow(10 + i).height = 20;
+  });
+
+  var graficos = [];
+  if (kind === "completo" || kind === "perda") {
+    graficos.push(["Situação das SS abertas (semáforo)", [
+      { label: "Vencidas", value: c.vencidas, color: EXP.verm },
+      { label: "Vencem hoje", value: c.hoje, color: EXP.ambar },
+      { label: "No prazo", value: c.prazo, color: EXP.verde }
+    ], true]);
   }
-  var stamp = fmtDateTime(now);
   if (kind === "completo" || kind === "majoracao") {
-    var majDetail = [["SS", "Tipo", "EL", "Localidade", "Tramitação", "Limite", "Prazo", "Majorações"]];
-    data.maj.forEach(function (m) {
-      majDetail.push([m.s.os, m.s.tipo, m.s.el || "", m.s.loc ? locLabel(m.s.loc) : "", fmtDateTime(m.s.tram), formatDeadlineCopy(new Date(m.dl)), prazoLabel(m.s.pt, m.s.pv), m.vezes + "x"]);
-    });
-    if (kind === "completo") {
-      var c = data.counts;
-      addSheet("Resumo", [
-        ["Gestor Definitivo — exportação", stamp],
-        ["Filtro do Quadro aplicado", "sim"],
-        [],
-        ["Medida", "SS"],
-        ["Total", c.total],
-        ["Abertas", c.abertas],
-        ["Vencidas", c.vencidas],
-        ["Vencem hoje", c.hoje],
-        ["No prazo", c.prazo],
-        ["Concluídas", c.concluidas],
-        ["SS abertas majoradas", data.maj.length],
-        ["Majorações no total", data.maj.reduce(function (a, m) { return a + m.vezes; }, 0)],
-        ["SS fora do prazo", data.perda.length]
-      ]);
-    }
-    addSheet("Majoração - Detalhe", majDetail);
-    addSheet("Majoração por EL", groupCountRows(data.maj, function (m) { return m.s.el || "Sem EL"; }, "EL"));
-    addSheet("Majoração por Tipo", groupCountRows(data.maj, function (m) { return m.s.tipo; }, "Tipo"));
-    addSheet("Majoração por Localidade", groupCountRows(data.maj, function (m) { return m.s.loc ? locLabel(m.s.loc) : "Sem localidade"; }, "Localidade"));
-    addSheet("Majoração por Faixa", groupCountRows(data.maj, function (m) { return majoracaoFaixa(m.vezes); }, "Faixa de majoração"));
+    graficos.push(["Majoração por EL", grupos.majEL.map(function (r) { return { label: r.label, value: r.qtd }; }), false]);
+  }
+  if (kind === "majoracao") {
+    graficos.push(["Majoração por tipo de serviço", expTop5(grupos.majTipo, expCurtoTipo), false]);
+    graficos.push(["Majoração por localidade", expTop5(grupos.majLoc, null), false]);
   }
   if (kind === "completo" || kind === "perda") {
-    var perdaDetail = [["SS", "Tipo", "EL", "Localidade", "Equipe", "Tramitação", "Limite", "Atraso", "Faixa de atraso"]];
-    data.perda.forEach(function (p) {
-      perdaDetail.push([p.s.os, p.s.tipo, p.s.el || "", p.s.loc ? locLabel(p.s.loc) : "", p.s.eq ? displayEquipe(p.s.eq) : "", fmtDateTime(p.s.tram), formatDeadlineCopy(new Date(p.dl)), formatDuration(now - p.dl), p.faixa]);
-    });
-    addSheet("Perda - Detalhe", perdaDetail);
-    addSheet("Perda por EL", groupCountRows(data.perda, function (p) { return p.s.el || "Sem EL"; }, "EL"));
-    addSheet("Perda por Tipo", groupCountRows(data.perda, function (p) { return p.s.tipo; }, "Tipo"));
-    addSheet("Perda por Equipe", groupCountRows(data.perda, function (p) { return p.s.eq ? displayEquipe(p.s.eq) : "Sem equipe"; }, "Equipe"));
-    addSheet("Perda por Localidade", groupCountRows(data.perda, function (p) { return p.s.loc ? locLabel(p.s.loc) : "Sem localidade"; }, "Localidade"));
-    addSheet("Perda por Faixa de Atraso", groupCountRows(data.perda, function (p) { return p.faixa; }, "Faixa de atraso"));
+    graficos.push(["Perda por tipo de serviço", expTop5(grupos.perdaTipo, expCurtoTipo), false]);
+    graficos.push(["Perda por equipe", expTop5(grupos.perdaEq, function (t) { return t.split(" - ")[0]; }), false]);
   }
-  var fname = kind === "completo" ? "gestor-definitivo-completo" : kind === "majoracao" ? "gestor-definitivo-majoracao" : "gestor-definitivo-perda-prazos";
+  if (kind === "completo" || kind === "majoracao") {
+    graficos.push(["Majoração por faixa (renovações)",
+      grupos.majFaixa.map(function (r, i) {
+        return { label: r.label, value: r.qtd, color: ["F2C14E", "E07B39", "C62F2F", "7C2D12", "450A0A"][i % 5] };
+      }), false]);
+  }
+  if (kind === "completo" || kind === "perda") {
+    graficos.push(["Perda por faixa de atraso",
+      grupos.perdaFaixa.map(function (r, i) {
+        return { label: r.label, value: r.qtd, color: ["F2C14E", "E07B39", "D97706", "C62F2F", "7C2D12"][i % 5] };
+      }), false]);
+  }
+  graficos.forEach(function (g, i) {
+    if (!g[1].length) return;
+    var imgId = wb.addImage({ base64: expPiePNG(g[0], g[1], g[2]), extension: "png" });
+    var col = i % 2 === 0 ? 0 : 3;
+    var row = 15 + Math.floor(i / 2) * 28;
+    p.addImage(imgId, { tl: { col: col, row: row }, ext: { width: 560, height: 402 } });
+  });
+  p.pageSetup = { orientation: "landscape", paperSize: 8, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+
+  /* ---------- aba Resumos ---------- */
+  var res = wb.addWorksheet("Resumos", { properties: { tabColor: EXP.azul } });
+  res.views = [{ showGridLines: false }];
+  [34, 12, 13, 3, 34, 12, 13].forEach(function (w, i) { res.getColumn(i + 1).width = w; });
+  var linhaEsq = 1, linhaDir = 1;
+  if (kind === "completo") {
+    res.mergeCells(1, 1, 1, 3);
+    var tg = res.getCell(1, 1); tg.value = "Resumo geral";
+    expEstilo(tg, EXP.teal, "FFFFFF", 12, true); res.getRow(1).height = 26;
+    var medidas = [["Medida", "SS"], ["Total", c.total], ["Abertas", c.abertas],
+      ["Vencidas", c.vencidas], ["Vencem hoje", c.hoje], ["No prazo", c.prazo],
+      ["Concluídas", c.concluidas], ["SS abertas majoradas", data.maj.length],
+      ["Majorações no total", majTotal], ["SS fora do prazo", data.perda.length]];
+    medidas.forEach(function (m, i) {
+      var linha = 2 + i, cab = i === 0;
+      var a = res.getCell(linha, 1); a.value = m[0];
+      expEstilo(a, cab ? EXP.azul : (i % 2 ? EXP.claro : null), cab ? "FFFFFF" : null, 11, cab);
+      var b = res.getCell(linha, 2); b.value = m[1];
+      expEstilo(b, cab ? EXP.azul : (i % 2 ? EXP.claro : null), cab ? "FFFFFF" : null, 11, cab, "center");
+    });
+    linhaEsq = 2 + medidas.length + 1;
+  }
+  if (kind === "completo" || kind === "majoracao") {
+    linhaEsq = expTabela(res, linhaEsq, 1, "Majoração por EL", ["EL", "SS", "% do total"], grupos.majEL) + 1;
+    linhaEsq = expTabela(res, linhaEsq, 1, "Majoração por tipo", ["Tipo", "SS", "% do total"], grupos.majTipo) + 1;
+    linhaEsq = expTabela(res, linhaEsq, 1, "Majoração por localidade", ["Localidade", "SS", "% do total"], grupos.majLoc) + 1;
+    linhaEsq = expTabela(res, linhaEsq, 1, "Majoração por faixa", ["Faixa de majoração", "SS", "% do total"], grupos.majFaixa) + 1;
+  }
+  if (kind === "completo" || kind === "perda") {
+    linhaDir = expTabela(res, linhaDir, 5, "Perda por EL", ["EL", "SS", "% do total"], grupos.perdaEL) + 1;
+    linhaDir = expTabela(res, linhaDir, 5, "Perda por tipo", ["Tipo", "SS", "% do total"], grupos.perdaTipo) + 1;
+    linhaDir = expTabela(res, linhaDir, 5, "Perda por equipe", ["Equipe", "SS", "% do total"], grupos.perdaEq) + 1;
+    linhaDir = expTabela(res, linhaDir, 5, "Perda por localidade", ["Localidade", "SS", "% do total"], grupos.perdaLoc) + 1;
+    linhaDir = expTabela(res, linhaDir, 5, "Perda por faixa de atraso", ["Faixa de atraso", "SS", "% do total"], grupos.perdaFaixa) + 1;
+  }
+  res.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+
+  /* ---------- Detalhes ---------- */
+  if (kind === "completo" || kind === "majoracao") {
+    expDetalhe(wb, "Majoração - Detalhe",
+      ["SS", "Tipo", "EL", "Localidade", "Tramitação", "Limite", "Prazo", "Majorações"],
+      data.maj.map(function (m) {
+        return [m.s.os, m.s.tipo, m.s.el || "", m.s.loc ? locLabel(m.s.loc) : "",
+          fmtDateTime(m.s.tram), formatDeadlineCopy(new Date(m.dl)), prazoLabel(m.s.pt, m.s.pv), m.vezes + "x"];
+      }), EXP.ambar);
+  }
+  if (kind === "completo" || kind === "perda") {
+    expDetalhe(wb, "Perda - Detalhe",
+      ["SS", "Tipo", "EL", "Localidade", "Equipe", "Tramitação", "Limite", "Atraso", "Faixa de atraso"],
+      data.perda.map(function (pp) {
+        return [pp.s.os, pp.s.tipo, pp.s.el || "", pp.s.loc ? locLabel(pp.s.loc) : "",
+          pp.s.eq ? displayEquipe(pp.s.eq) : "", fmtDateTime(pp.s.tram),
+          formatDeadlineCopy(new Date(pp.dl)), formatDuration(now - pp.dl), pp.faixa];
+      }), EXP.verm);
+  }
+
+  var fname = kind === "completo" ? "gestor-definitivo-completo"
+    : kind === "majoracao" ? "gestor-definitivo-majoracao" : "gestor-definitivo-perda-prazos";
   fname += "-" + new Date(now).toISOString().slice(0, 10) + ".xlsx";
   try {
-    XLSX.writeFile(wb, fname);
+    var buffer = await wb.xlsx.writeBuffer();
+    var blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   } catch (err) {
     alert("Não foi possível gerar o Excel agora. Tente de novo.");
   }
@@ -3083,7 +3406,11 @@ function rotRowHTML(it, now) {
     '<span class="cd countdown" style="color:' + cdColor + '">' + (overdue ? "−" : "") + formatCountdown(remaining) + "</span>" +
     (s.prog ? '<span style="font-weight:600;color:var(--accent)"> · Programada' + (s.eq ? " · " + esc(equipeCode(s.eq)) : "") + "</span>" : "") +
     (isNearDeadline(s, now) ? ' <span class="near-tag"><span class="pulse" aria-hidden="true"></span>Vence em breve</span>' : "") +
-    "</p></div></li>";
+    "</p>" +
+    (s.os && canEditService(s) ? '<button type="button" class="prog-btn" data-prog-ss="' + esc(s.os) + '">' +
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' +
+      (s.prog ? "Reprogramar" : "Programar") + "</button>" : "") +
+    "</div></li>";
 }
 function buildTypeGroups(open, now) {
   var map = {}, order = [];
@@ -3206,7 +3533,133 @@ function buildRoteiroTextByBairro(locLabel, elLabel, groups, now) {
   });
   return lines.join("\n").replace(/\s+$/, "");
 }
+/* ---------- programar rápido nos Roteiros (14/12/2026) ----------
+   Botão em cada SS, em cada rua, em cada bairro e em cada tipo:
+   escolhe a equipe e a data uma vez e programa todas de uma vez,
+   do mesmo jeito rápido do concluir (tela muda na hora, servidor
+   confirma atrás; se recusar, volta e avisa). */
+var rotProgGrupos = {};
+var progAlvo = null;
+function progBtnHTML(ssList, titulo, rotulo) {
+  if (!canEdit() || !ssList.length) return "";
+  var key = "g" + Object.keys(rotProgGrupos).length;
+  rotProgGrupos[key] = { ss: ssList, titulo: titulo };
+  return '<button type="button" class="prog-btn" data-prog-grupo="' + key + '">' +
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' +
+    esc(rotulo || "Programar") + "</button>";
+}
+function openProgramar(ssList, titulo) {
+  if (!canEdit() || !ssList.length) return;
+  progAlvo = { ss: ssList.slice(), titulo: titulo };
+  var jaProg = ssList.filter(function (ss) {
+    var s = findService(ss); return s && s.prog;
+  }).length;
+  var temCorte = ssList.some(function (ss) {
+    var s = findService(ss);
+    return s && /corte/i.test(s.tipo || "");
+  });
+  $("progTitle").textContent = "Programar " + titulo;
+  $("progText").textContent = ssList.length + (ssList.length === 1 ? " SS" : " SS") +
+    (jaProg ? " · " + jaProg + " já programada" + (jaProg === 1 ? "" : "s") + " (será reprogramada)" : "") +
+    ". Escolha a equipe e a data: programa tudo de uma vez.";
+  var aviso = $("progAviso");
+  aviso.hidden = !temCorte;
+  if (temCorte) {
+    aviso.textContent = "Tem corte no meio: pela regra do contrato, não pode cortar na sexta-feira nem na véspera de feriado.";
+  }
+  var sel = $("progEquipe");
+  var equipes = equipesCadastro.slice().sort(function (a, b) {
+    return String(a.nome).localeCompare(String(b.nome), "pt-BR");
+  });
+  sel.innerHTML = '<option value="">Escolha a equipe…</option>' + equipes.map(function (e) {
+    var v = e.codigo + " - " + e.nome;
+    return '<option value="' + esc(v) + '">' + esc(v) + "</option>";
+  }).join("");
+  try {
+    var ultima = localStorage.getItem("gestor-ultima-equipe");
+    if (ultima) sel.value = ultima;
+  } catch (e) {}
+  var hoje = new Date();
+  $("progData").value = hoje.getFullYear() + "-" +
+    String(hoje.getMonth() + 1).padStart(2, "0") + "-" +
+    String(hoje.getDate()).padStart(2, "0");
+  $("progStatus").textContent = "";
+  $("progStatus").className = "dev-status";
+  $("progOverlay").hidden = false;
+  sel.focus();
+}
+function closeProgramar() {
+  $("progOverlay").hidden = true;
+  progAlvo = null;
+}
+function obsComProgramado(obs, dataTxt) {
+  var limpa = String(obs || "")
+    .replace(/\s*\|\s*Programado para:\s*\d{2}\/\d{2}\/\d{4}\s*$/, "")
+    .replace(/^Programado para:\s*\d{2}\/\d{2}\/\d{4}\s*\|?\s*/, "")
+    .trim();
+  return limpa ? limpa + " | Programado para: " + dataTxt : "Programado para: " + dataTxt;
+}
+function aplicarProgramar() {
+  if (!progAlvo) return;
+  var equipe = $("progEquipe").value;
+  var dataVal = $("progData").value;
+  var st = $("progStatus");
+  if (!equipe) { st.textContent = "Escolha a equipe."; st.className = "dev-status err"; return; }
+  if (!dataVal) { st.textContent = "Escolha a data."; st.className = "dev-status err"; return; }
+  var partes = dataVal.split("-");
+  var dataTxt = partes[2] + "/" + partes[1] + "/" + partes[0];
+  try { localStorage.setItem("gestor-ultima-equipe", equipe); } catch (e) {}
+  var lista = progAlvo.ss.slice();
+  var titulo = progAlvo.titulo;
+  closeProgramar();
+  var anteriores = {};
+  lista.forEach(function (ss) {
+    var s = findService(ss);
+    if (!s) return;
+    anteriores[ss] = { prog: s.prog, eq: s.eq, obs: s.obs };
+    s.prog = true;
+    s.eq = equipe;
+    s.obs = obsComProgramado(s.obs, dataTxt);
+  });
+  render();
+  var falhas = [];
+  var promessas = lista.map(function (ss) {
+    var s = findService(ss);
+    if (!s) return Promise.resolve();
+    return api("atualizarServico", {
+      ss: ss,
+      acaoServico: "editar",
+      dados: { equipe: equipe, programada: true, observacao: s.obs }
+    }).then(function (res) {
+      if (!res || !res.ok) falhas.push(ss);
+    }).catch(function () { falhas.push(ss); });
+  });
+  Promise.all(promessas).then(function () {
+    if (falhas.length) {
+      falhas.forEach(function (ss) {
+        var s = findService(ss), ant = anteriores[ss];
+        if (s && ant) { s.prog = ant.prog; s.eq = ant.eq; s.obs = ant.obs; }
+      });
+      render();
+      alert("Programadas " + (lista.length - falhas.length) + " de " + lista.length +
+        " SS (" + titulo + "). Não deu para programar: " + falhas.join(", ") +
+        ". Confira a conexão e tente de novo nessas.");
+    }
+    scheduleRefreshAfterMutation();
+  });
+}
+document.addEventListener("click", function (e) {
+  if (e.target && e.target.closest && e.target.closest("[data-close-prog]")) { closeProgramar(); return; }
+  if (e.target && e.target.id === "progConfirm") { aplicarProgramar(); return; }
+  var btn = e.target && e.target.closest ? e.target.closest("[data-prog-grupo],[data-prog-ss]") : null;
+  if (!btn) return;
+  var ssUnica = btn.getAttribute("data-prog-ss");
+  if (ssUnica) { openProgramar([ssUnica], "a SS " + ssUnica); return; }
+  var grupo = rotProgGrupos[btn.getAttribute("data-prog-grupo")];
+  if (grupo) openProgramar(grupo.ss, grupo.titulo);
+});
 function renderRoteiros(now) {
+  rotProgGrupos = {};
   var d = new Date(now);
   var totals = emptyRotCounts();
   visibleServices().forEach(function (s) { addRotCount(totals, s, now); });
@@ -3320,7 +3773,8 @@ function renderRoteiros(now) {
         var tlabel = tl && tl.until > now ? tl.label : "Copiar lista: " + g.tipo;
         html += '<h3 class="street-title">' + typeIconHTML(g.tipo) + '<span>' + esc(g.tipo) + '</span><span class="sc">' + g.items.length + " SS</span>" +
           (g.vencidas > 0 ? '<span class="sv2">' + g.vencidas + (g.vencidas === 1 ? " vencida" : " vencidas") + "</span>" : "") + "</h3>" +
-          '<div style="margin:.5rem 0"><button type="button" class="copy-btn" data-copy-tipo="' + esc(tkey) + '">' + esc(tlabel) + "</button></div>" +
+          '<div style="margin:.5rem 0"><button type="button" class="copy-btn" data-copy-tipo="' + esc(tkey) + '">' + esc(tlabel) + "</button>" +
+          progBtnHTML(g.items.map(function (it) { return it.s.os; }).filter(Boolean), "o tipo " + g.tipo, "Programar tipo") + "</div>" +
           '<ul class="rot-rows">' + g.items.map(function (it) { return rotRowHTML(it, now); }).join("") + "</ul>";
       });
     } else if (state.rotMode === "bairro") {
@@ -3332,17 +3786,20 @@ function renderRoteiros(now) {
         var blabel = bl && bl.until > now ? bl.label : "Copiar lista: " + g.bairro;
         html += '<h3 class="street-title"><span>' + esc(g.bairro) + '</span><span class="sc">' + g.items.length + " SS</span>" +
           (g.vencidas > 0 ? '<span class="sv2">' + g.vencidas + (g.vencidas === 1 ? " vencida" : " vencidas") + "</span>" : "") + "</h3>" +
-          '<div style="margin:.5rem 0"><button type="button" class="copy-btn" data-copy-bairro="' + esc(bkey) + '">' + esc(blabel) + "</button></div>";
+          '<div style="margin:.5rem 0"><button type="button" class="copy-btn" data-copy-bairro="' + esc(bkey) + '">' + esc(blabel) + "</button>" +
+          progBtnHTML(g.items.map(function (it) { return it.s.os; }).filter(Boolean), "o bairro " + g.bairro, "Programar bairro") + "</div>";
         g.streetGroups.forEach(function (sg) {
           html += '<h4 class="street-title sub"><span>' + esc(sg.rua) + '</span><span class="sc">' + sg.items.length + " SS</span>" +
-            (sg.vencidas > 0 ? '<span class="sv2">' + sg.vencidas + (sg.vencidas === 1 ? " vencida" : " vencidas") + "</span>" : "") + "</h4>" +
+            (sg.vencidas > 0 ? '<span class="sv2">' + sg.vencidas + (sg.vencidas === 1 ? " vencida" : " vencidas") + "</span>" : "") +
+            progBtnHTML(sg.items.map(function (it) { return it.s.os; }).filter(Boolean), "a rua " + sg.rua, "Programar rua") + "</h4>" +
             '<ul class="rot-rows">' + sg.items.map(function (it) { return rotRowHTML(it, now); }).join("") + "</ul>";
         });
       });
     } else {
       groups.forEach(function (g) {
         html += '<h3 class="street-title"><span>' + esc(g.rua) + '</span><span class="sc">' + g.items.length + " SS</span>" +
-          (g.vencidas > 0 ? '<span class="sv2">' + g.vencidas + (g.vencidas === 1 ? " vencida" : " vencidas") + "</span>" : "") + "</h3>" +
+          (g.vencidas > 0 ? '<span class="sv2">' + g.vencidas + (g.vencidas === 1 ? " vencida" : " vencidas") + "</span>" : "") +
+          progBtnHTML(g.items.map(function (it) { return it.s.os; }).filter(Boolean), "a rua " + g.rua, "Programar rua") + "</h3>" +
           '<ul class="rot-rows">' + g.items.map(function (it) { return rotRowHTML(it, now); }).join("") + "</ul>";
       });
     }
@@ -3494,11 +3951,64 @@ function fillTipoOptions(selected) {
     return '<option value="' + esc(t.name) + '"' + (t.name === selected ? " selected" : "") + ">" + esc(t.name) + "</option>";
   }).join("");
 }
+/* Opções do formulário de serviço: localidade e equipe em lista,
+   bairro com sugestões dos bairros já usados (dá pra digitar um novo).
+   Só a rua (endereço) fica livre. */
+function fillBairroOptions(locCod) {
+  var dl = $("bairrosDatalist");
+  if (!dl) return;
+  var vistos = {}, lista = [];
+  SERVICES.forEach(function (s) {
+    if (locCod && String(s.loc || "") !== String(locCod)) return;
+    var b = String(s.bairro || "").trim();
+    if (!b) return;
+    var k = b.toLowerCase();
+    if (vistos[k]) return;
+    vistos[k] = true;
+    lista.push(b);
+  });
+  if (locCod && lista.length === 0) { fillBairroOptions(""); return; }
+  lista.sort(function (a, b) { return a.localeCompare(b, "pt-BR"); });
+  dl.innerHTML = lista.map(function (b) { return '<option value="' + esc(b) + '"></option>'; }).join("");
+}
+function fillServiceFormOptions(s) {
+  var locSel = $("fLoc");
+  var codigos = Object.keys(LOC_NOME).sort(function (a, b) {
+    return LOC_NOME[a].localeCompare(LOC_NOME[b], "pt-BR");
+  });
+  var locAtual = s ? String(s.loc || "") : "";
+  var opts = '<option value="">Sem localidade</option>' + codigos.map(function (cod) {
+    return '<option value="' + cod + '">' + esc(LOC_NOME[cod]) + " (" + cod + ")</option>";
+  }).join("");
+  if (locAtual && !LOC_NOME[locAtual]) {
+    opts += '<option value="' + esc(locAtual) + '">' + esc(locAtual) + "</option>";
+  }
+  locSel.innerHTML = opts;
+  var eqSel = $("fEq");
+  var equipes = equipesCadastro.slice().sort(function (a, b) {
+    return String(a.nome).localeCompare(String(b.nome), "pt-BR");
+  });
+  var eqAtual = s ? String(s.eq || "") : "";
+  var eqOpts = '<option value="">Sem equipe</option>' + equipes.map(function (e) {
+    var v = e.codigo + " - " + e.nome;
+    return '<option value="' + esc(v) + '">' + esc(v) + "</option>";
+  }).join("");
+  var eqNaLista = equipes.some(function (e) {
+    return (e.codigo + " - " + e.nome).toLowerCase() === eqAtual.toLowerCase() ||
+      e.codigo.toLowerCase() === eqAtual.toLowerCase();
+  });
+  if (eqAtual && !eqNaLista) {
+    eqOpts += '<option value="' + esc(eqAtual) + '">' + esc(displayEquipe(eqAtual)) + "</option>";
+  }
+  eqSel.innerHTML = eqOpts;
+  fillBairroOptions(locAtual);
+}
 function openServiceForm(ss) {
   if (!canEdit()) return;
   var s = ss ? findService(ss) : null;
   if (s && !canEditService(s)) return;
   editingSs = ss || null;
+  fillServiceFormOptions(s);
   var title = $("editTitle"), sub = $("editSub"), st = $("editStatus");
   if (st) { st.textContent = ""; st.className = "dev-status"; }
   var ssInput = $("fSs");
@@ -3532,9 +4042,18 @@ function openServiceForm(ss) {
     $("fProgData").value = "";
     $("fObs").value = "";
   }
+  if (s && s.eq && !$("fEq").value) {
+    var codEq = equipeCode(s.eq);
+    Array.prototype.forEach.call($("fEq").options, function (o) {
+      if (equipeCode(o.value) === codEq) $("fEq").value = o.value;
+    });
+  }
   $("editOverlay").hidden = false;
   ssInput.focus();
 }
+document.addEventListener("change", function (e) {
+  if (e.target && e.target.id === "fLoc") fillBairroOptions(e.target.value);
+});
 function closeServiceForm() {
   $("editOverlay").hidden = true;
   editingSs = null;
