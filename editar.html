@@ -257,6 +257,7 @@
   .street-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .5rem; margin: 1.25rem 0 0; padding: 0 .25rem; font-size: 1rem; font-weight: 700; }
   .street-title .sc { font-size: .875rem; font-weight: 600; color: var(--dim); }
   .street-title .sv2 { font-size: .875rem; font-weight: 700; color: var(--danger); }
+  .street-title.sub { font-size: .9375rem; margin-top: .9rem; color: var(--dim); }
   .rot-rows { list-style: none; margin: .5rem 0 0; padding: 0; border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 2px rgba(16,42,58,.08); overflow: hidden; }
   .rot-row { display: flex; align-items: stretch; gap: .75rem; padding: .75rem; }
   .rot-row + .rot-row { border-top: 1px solid var(--border); }
@@ -487,6 +488,9 @@
   .pz-name { font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
   .pz-row select, .pz-row input { width: 100%; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: .45rem .55rem; font-size: .9rem; font-family: inherit; }
   @media (max-width: 640px) { .pz-row { grid-template-columns: minmax(0, 1fr) 7rem 4.5rem; } }
+  .pz-add { margin-top: .9rem; }
+  .pz-add-title { font-size: .9375rem; font-weight: 700; margin: 0; }
+  .pz-add .pz-row { border-top: none; padding-top: .35rem; }
   /* ===== Aba Configurações ===== */
   .config-section { margin-top: 1.5rem; }
   .config-section h2 { font-size: 1rem; font-weight: 700; margin: 0; }
@@ -763,7 +767,8 @@
       <div class="sel-grid">
         <select id="elFilter" aria-label="Filtrar por EL (escritório local)"></select>
         <select id="locFilter" aria-label="Filtrar por localidade"></select>
-        <select id="equipeFilter" class="full" aria-label="Filtrar por equipe programada"></select>
+        <select id="bairroFilter" aria-label="Filtrar por bairro"></select>
+        <select id="equipeFilter" aria-label="Filtrar por equipe programada"></select>
       </div>
       <div class="sel-grid">
         <select id="tipoFilter" aria-label="Filtrar por tipo de serviço"></select>
@@ -910,6 +915,21 @@
     <section aria-label="Prazos" class="config-section" id="prazosSection" hidden>
       <h2>Prazos dos serviços</h2>
       <p class="config-desc">Prazo de cada tipo de serviço, contado a partir da última tramitação. Só o Titular altera. A mudança vale para as próximas planilhas e para as SS que forem atualizadas depois.</p>
+      <div class="pz-add">
+        <h3 class="pz-add-title">Adicionar prazo</h3>
+        <div class="pz-row">
+          <input type="text" id="pzNewName" placeholder="Nome do serviço (ex.: Capeamento de rede)" aria-label="Nome do novo tipo de serviço" />
+          <select id="pzNewTipo" aria-label="Unidade do prazo do novo serviço">
+            <option value="horas">horas</option>
+            <option value="dias_uteis" selected>dias úteis</option>
+          </select>
+          <input type="number" id="pzNewValor" min="1" step="1" placeholder="Valor" aria-label="Valor do prazo do novo serviço" />
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
+          <button type="button" class="cfg-primary" id="pzAddBtn">Adicionar prazo</button>
+          <span class="hint" id="pzAddStatus" role="status"></span>
+        </div>
+      </div>
       <div id="prazosEditor"></div>
       <div style="margin-top:.75rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
         <button type="button" class="cfg-primary" id="prazosSaveBtn">Salvar prazos</button>
@@ -1054,7 +1074,7 @@
       <span>Gráficos</span>
       <span class="st-badge danger countdown" id="mtGraficosBadge" hidden></span>
     </button>
-    <button type="button" class="sheet-tab" id="mtRoteiros" data-mainview="roteiros" aria-label="Aba Roteiros — SS por EL, localidade e rua" aria-pressed="false">
+    <button type="button" class="sheet-tab" id="mtRoteiros" data-mainview="roteiros" aria-label="Aba Roteiros — SS por EL, localidade, rua, bairro ou tipo" aria-pressed="false">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h6.5a2.5 2.5 0 0 0 0-5h-7a2.5 2.5 0 0 1 0-5H15"/></svg>
       <span>Roteiros</span>
       <span class="st-badge countdown" id="mtRoteirosBadge" hidden></span>
@@ -1343,10 +1363,18 @@ var resumoBancoData = null;
 var offlineMode = false;
 var offlineAt = 0;
 
-var state = { view: "quadro", tab: "quadro", filter: "todas", search: "", el: "", loc: "", equipe: "", tipo: "", tipoMode: "only", detail: null, rotEl: null, rotLoc: null, rotMode: "rua", page: 1, perPage: 50, concSearch: "", concPeriod: "hoje", concPage: 1 };
+var state = { view: "quadro", tab: "quadro", filter: "todas", search: "", el: "", loc: "", bairro: "", equipe: "", tipo: "", tipoMode: "only", detail: null, rotEl: null, rotLoc: null, rotMode: "rua", page: 1, perPage: 50, concSearch: "", concPeriod: "hoje", concPage: 1 };
 var rotCopyState = { until: 0, label: "" };
 var rotTypeCopyState = {};
 var rotTipoTexts = {};
+var rotBairroCopyState = {};
+var rotBairroTexts = {};
+/* Concluir/reabrir otimista (14/12/2026): a tela muda na hora e o
+   servidor confirma atrás. pendingDone guarda o estado otimista por SS
+   até a resposta chegar, para uma recarga no meio do caminho não
+   desfazer o que a pessoa acabou de fazer. */
+var pendingDone = {};
+var refreshAfterMutationTimer = null;
 var copyState = {};
 
 /* ---------- utilitários ---------- */
@@ -1760,6 +1788,14 @@ function applyPayload(payload, opts) {
     if (s) list.push(s);
   });
   SERVICES = list;
+  /* Conclusões/reaberturas otimistas ainda sem confirmação do servidor
+     sobrevivem à recarga: sem isto, uma SS recém-concluída reaparecia
+     aberta até a leitura seguinte. */
+  Object.keys(pendingDone).forEach(function (ss) {
+    for (var i = 0; i < SERVICES.length; i++) {
+      if (SERVICES[i].os === ss) { SERVICES[i].done = pendingDone[ss]; break; }
+    }
+  });
   if (payload.regrasCorte) regrasCorte = payload.regrasCorte;
   if (payload.monitoramento) monitoramento = payload.monitoramento;
   dataLoaded = true;
@@ -2081,6 +2117,8 @@ function filteredBase() {
     else if (state.equipe && !(s.prog && !s.done && s.eq && normKey(s.eq) === normKey(state.equipe))) return false;
     if (state.loc === "__sem") { if (s.loc) return false; }
     else if (state.loc && s.loc !== state.loc) return false;
+    if (state.bairro === "__sem") { if (s.bairro) return false; }
+    else if (state.bairro && normKey(s.bairro || "") !== normKey(state.bairro)) return false;
     if (state.tipo) {
       var match = state.tipo === "__cortes" ? isCorte(s) : s.tipo === state.tipo;
       if (state.tipoMode === "only" && !match) return false;
@@ -2133,6 +2171,22 @@ function locOptions() {
   var set = locsByEl[state.el] || {};
   return Object.keys(set).sort(function (a, b) { return a.localeCompare(b, "pt-BR", { numeric: true }); });
 }
+/* Bairros do filtro do Quadro: só os que existem no EL/localidade
+   escolhidos, para a lista não virar um catálogo de todos os bairros. */
+function bairroOptions() {
+  var set = {}, hasSem = false;
+  visibleServices().forEach(function (s) {
+    if (state.el === "__sem") { if (s.el) return; }
+    else if (state.el && s.el !== state.el) return;
+    if (state.loc === "__sem") { if (s.loc) return; }
+    else if (state.loc && s.loc !== state.loc) return;
+    if (s.bairro) set[s.bairro] = true; else hasSem = true;
+  });
+  return {
+    list: Object.keys(set).sort(function (a, b) { return soften(a).localeCompare(soften(b), "pt-BR", { numeric: true }); }),
+    hasSem: hasSem
+  };
+}
 function syncControls() {
   var elSel = $("elFilter");
   elSel.innerHTML = '<option value="">Todos os ELs</option>' +
@@ -2146,6 +2200,13 @@ function syncControls() {
     opts.map(function (loc) { return '<option value="' + esc(loc) + '">' + esc(loc) + "</option>"; }).join("") +
     (hasNoLoc ? '<option value="__sem">Sem localidade</option>' : "");
   locSel.value = state.loc;
+  var bOpts = bairroOptions();
+  if (state.bairro && state.bairro !== "__sem" && bOpts.list.indexOf(state.bairro) < 0) state.bairro = "";
+  var bairroSel = $("bairroFilter");
+  bairroSel.innerHTML = '<option value="">Todos os bairros</option>' +
+    bOpts.list.map(function (b) { return '<option value="' + esc(b) + '">' + esc(soften(b)) + "</option>"; }).join("") +
+    (bOpts.hasSem ? '<option value="__sem">Sem bairro</option>' : "");
+  bairroSel.value = state.bairro;
   var eqSel = $("equipeFilter");
   eqSel.innerHTML = '<option value="">Todas as equipes</option>' +
     equipes.map(function (eq) { return '<option value="' + esc(eq) + '">Equipe ' + esc(displayEquipe(eq)) + "</option>"; }).join("") +
@@ -2231,6 +2292,7 @@ function render() {
   $("scopeLabel").textContent =
     (state.el === "__sem" ? "Sem EL" : state.el ? "EL " + state.el : "Todos os ELs") + " · " +
     (state.loc === "__sem" ? "sem localidade" : state.loc ? "Localidade " + state.loc : "todas as localidades") +
+    (state.bairro === "__sem" ? " · sem bairro" : state.bairro ? " · bairro " + soften(state.bairro) : "") +
     " · prazos contados a partir da tramitação";
   $("concDayLabel").textContent = dayFmt.format(d);
 
@@ -2250,7 +2312,7 @@ function render() {
   $("cPrazo").style.outline = state.tab === "quadro" && state.filter === "prazo" ? "2.5px solid var(--ok)" : "none";
   $("cAbertas").style.outline = state.tab === "quadro" && state.filter === "todas" ? "2.5px solid var(--accent)" : "none";
   $("cConcluidas").style.outline = state.view === "concluidas" || (state.tab === "quadro" && state.filter === "concluidas") ? "2.5px solid var(--done)" : "none";
-  $("cTotal").style.outline = state.tab === "quadro" && state.filter === "todas" && !state.search.trim() && !state.el && !state.loc && !state.equipe && !state.tipo ? "2.5px solid var(--text)" : "none";
+  $("cTotal").style.outline = state.tab === "quadro" && state.filter === "todas" && !state.search.trim() && !state.el && !state.loc && !state.bairro && !state.equipe && !state.tipo ? "2.5px solid var(--text)" : "none";
   $("doneNote").textContent = (!dataLoaded && SERVICES.length === 0)
     ? "Carregando os dados…"
     : cAll.concluidas > 0
@@ -2856,6 +2918,77 @@ function buildRoteiroTextByType(locLabel, elLabel, groups, now) {
   });
   return lines.join("\n").replace(/\s+$/, "");
 }
+/* Roteiro separado por bairro (14/12/2026): bairro -> rua -> número
+   da casa, com copiar por bairro, igual ao modo por tipo. */
+function buildBairroGroups(open, now) {
+  var map = {}, order = [];
+  open.forEach(function (s) {
+    var parsed = parseEndereco(s.end);
+    var key = s.bairro ? normKey(s.bairro) : "__sem";
+    if (!map[key]) {
+      map[key] = { key: key, bairro: s.bairro ? soften(s.bairro) : "Sem bairro", semBairro: !s.bairro, streets: {}, streetOrder: [], items: [] };
+      order.push(key);
+    }
+    var g = map[key];
+    var skey = normKey(parsed.rua);
+    if (!g.streets[skey]) { g.streets[skey] = { variants: {}, items: [] }; g.streetOrder.push(skey); }
+    var sg = g.streets[skey];
+    sg.variants[parsed.rua] = (sg.variants[parsed.rua] || 0) + 1;
+    var it = { s: s, numero: parsed.numero };
+    sg.items.push(it);
+    g.items.push(it);
+  });
+  var groups = order.map(function (k) { return map[k]; });
+  groups.forEach(function (g) {
+    g.streetGroups = g.streetOrder.map(function (skey) {
+      var sg = g.streets[skey];
+      var rua = Object.keys(sg.variants).sort(function (a, b) { return sg.variants[b] - sg.variants[a] || a.localeCompare(b, "pt-BR", { numeric: true }); })[0];
+      var items = sg.items.slice().sort(function (a, b) {
+        if (a.numero == null && b.numero == null) return a.s.tram - b.s.tram || String(a.s.os || "").localeCompare(String(b.s.os || ""));
+        if (a.numero == null) return 1;
+        if (b.numero == null) return -1;
+        return a.numero - b.numero || String(a.s.os || "").localeCompare(String(b.s.os || ""));
+      });
+      return { rua: rua, items: items, vencidas: items.filter(function (it) { return statusOf(it.s, now) === "vencida"; }).length };
+    });
+    g.streetGroups.sort(function (a, b) { return a.rua.localeCompare(b.rua, "pt-BR", { numeric: true }); });
+    g.vencidas = g.items.filter(function (it) { return statusOf(it.s, now) === "vencida"; }).length;
+  });
+  groups.sort(function (a, b) {
+    if (a.semBairro !== b.semBairro) return a.semBairro ? 1 : -1;
+    return b.items.length - a.items.length || a.bairro.localeCompare(b.bairro, "pt-BR", { numeric: true });
+  });
+  return groups;
+}
+function buildRoteiroTextByBairro(locLabel, elLabel, groups, now) {
+  var abertas = 0, venc = 0, hoje = 0;
+  groups.forEach(function (g) {
+    g.items.forEach(function (it) {
+      abertas++;
+      var st = statusOf(it.s, now);
+      if (st === "vencida") venc++; else if (st === "hoje") hoje++;
+    });
+  });
+  var lines = [];
+  lines.push("ROTEIRO POR BAIRRO — " + locLabel + (elLabel ? " (" + elLabel + ")" : ""));
+  lines.push(abertas + " SS abertas · " + venc + " vencidas · " + hoje + " vencem hoje");
+  lines.push("");
+  groups.forEach(function (g) {
+    lines.push("BAIRRO " + g.bairro.toUpperCase() + " (" + g.items.length + " SS)");
+    g.streetGroups.forEach(function (sg) {
+      lines.push(sg.rua.toUpperCase() + " (" + sg.items.length + " SS)");
+      sg.items.forEach(function (it) {
+        var s = it.s, dl = deadlineFor(s);
+        var parts = ["Nº " + (it.numero == null ? "s/n" : it.numero), "SS " + (s.os || "—"), s.tipo];
+        parts.push("limite " + dtf.format(dl));
+        if (statusOf(s, now) === "vencida") parts.push("VENCIDA");
+        lines.push(parts.join(" · "));
+      });
+    });
+    lines.push("");
+  });
+  return lines.join("\n").replace(/\s+$/, "");
+}
 function renderRoteiros(now) {
   var d = new Date(now);
   var totals = emptyRotCounts();
@@ -2863,7 +2996,7 @@ function renderRoteiros(now) {
   var html = '<header class="view-head"><p class="day">' + esc(dayFmt.format(d)) + '</p>' +
     "<h1>Roteiros</h1>" +
     '<p class="vsub">' + totals.total + " SS no total · " + totals.abertas + " abertas · " + totals.vencidas + " vencidas · " + totals.hoje + " vencem hoje · " + totals.concluidas + " concluídas hoje</p>" +
-    '<p class="vsub">Escolha o EL e depois a localidade: as SS aparecem agrupadas por rua, em ordem do número da casa, prontas para consultar e copiar.</p></header>';
+    '<p class="vsub">Escolha o EL e depois a localidade: as SS aparecem agrupadas por rua, bairro ou tipo, em ordem do número da casa, prontas para consultar e copiar.</p></header>';
   var elMap = {}, elOrder = [];
   visibleServices().forEach(function (s) {
     var key = s.el || "__sem";
@@ -2947,13 +3080,15 @@ function renderRoteiros(now) {
   var cnts = emptyRotCounts();
   rows.forEach(function (s) { addRotCount(cnts, s, now); });
   var typeGroups = buildTypeGroups(open, now);
-  currentRoteiroText = groups.length ? (state.rotMode === "tipo" ? buildRoteiroTextByType(selLoc.label, selEl.label, typeGroups, now) : buildRoteiroText(selLoc.label, selEl.label, groups, cnts, now)) : "";
+  var bairroGroups = buildBairroGroups(open, now);
+  currentRoteiroText = groups.length ? (state.rotMode === "tipo" ? buildRoteiroTextByType(selLoc.label, selEl.label, typeGroups, now) : state.rotMode === "bairro" ? buildRoteiroTextByBairro(selLoc.label, selEl.label, bairroGroups, now) : buildRoteiroText(selLoc.label, selEl.label, groups, cnts, now)) : "";
   html += '<section aria-label="Roteiro de ' + esc(selLoc.label) + '" style="margin-top:1.25rem">' +
     '<button type="button" class="back-btn" data-rot-back aria-label="Voltar para as localidades de ' + esc(selEl.label) + '">‹ Localidades de ' + esc(selEl.label) + "</button>" +
     '<h2 style="font-size:1.5rem;font-weight:700;line-height:1.25;margin:1rem 0 0">' + esc(selLoc.label) + "</h2>" +
     '<p class="vsub" style="margin:.25rem 0 0;font-size:.875rem;color:var(--dim)">' + esc(selEl.label) + " · " + esc(rotCountsLine(cnts)) + " · " + cnts.total + " SS no total</p>" +
-    '<div class="rot-toolbar"><div class="rot-mode-seg" role="group" aria-label="Agrupar o roteiro por rua ou por tipo">' +
+    '<div class="rot-toolbar"><div class="rot-mode-seg" role="group" aria-label="Agrupar o roteiro por rua, bairro ou tipo">' +
     '<button type="button" class="rot-mode-btn' + (state.rotMode === "rua" ? " active" : "") + '" data-rot-mode="rua" aria-pressed="' + (state.rotMode === "rua") + '">Por rua</button>' +
+    '<button type="button" class="rot-mode-btn' + (state.rotMode === "bairro" ? " active" : "") + '" data-rot-mode="bairro" aria-pressed="' + (state.rotMode === "bairro") + '">Por bairro</button>' +
     '<button type="button" class="rot-mode-btn' + (state.rotMode === "tipo" ? " active" : "") + '" data-rot-mode="tipo" aria-pressed="' + (state.rotMode === "tipo") + '">Por tipo</button></div>' +
     '<button type="button" class="back-btn" data-print-roteiro>Imprimir roteiro</button></div>';
   if (groups.length > 0) {
@@ -2970,6 +3105,22 @@ function renderRoteiros(now) {
           (g.vencidas > 0 ? '<span class="sv2">' + g.vencidas + (g.vencidas === 1 ? " vencida" : " vencidas") + "</span>" : "") + "</h3>" +
           '<div style="margin:.5rem 0"><button type="button" class="copy-btn" data-copy-tipo="' + esc(tkey) + '">' + esc(tlabel) + "</button></div>" +
           '<ul class="rot-rows">' + g.items.map(function (it) { return rotRowHTML(it, now); }).join("") + "</ul>";
+      });
+    } else if (state.rotMode === "bairro") {
+      rotBairroTexts = {};
+      bairroGroups.forEach(function (g) {
+        var bkey = "bairro|" + g.key;
+        rotBairroTexts[bkey] = buildRoteiroTextByBairro(selLoc.label, selEl.label, [g], now);
+        var bl = rotBairroCopyState[bkey];
+        var blabel = bl && bl.until > now ? bl.label : "Copiar lista: " + g.bairro;
+        html += '<h3 class="street-title"><span>' + esc(g.bairro) + '</span><span class="sc">' + g.items.length + " SS</span>" +
+          (g.vencidas > 0 ? '<span class="sv2">' + g.vencidas + (g.vencidas === 1 ? " vencida" : " vencidas") + "</span>" : "") + "</h3>" +
+          '<div style="margin:.5rem 0"><button type="button" class="copy-btn" data-copy-bairro="' + esc(bkey) + '">' + esc(blabel) + "</button></div>";
+        g.streetGroups.forEach(function (sg) {
+          html += '<h4 class="street-title sub"><span>' + esc(sg.rua) + '</span><span class="sc">' + sg.items.length + " SS</span>" +
+            (sg.vencidas > 0 ? '<span class="sv2">' + sg.vencidas + (sg.vencidas === 1 ? " vencida" : " vencidas") + "</span>" : "") + "</h4>" +
+            '<ul class="rot-rows">' + sg.items.map(function (it) { return rotRowHTML(it, now); }).join("") + "</ul>";
+        });
       });
     } else {
       groups.forEach(function (g) {
@@ -3002,25 +3153,53 @@ function afterMutation(ok, msg) {
   if (ok) loadLiveData(true);
   else if (msg) alert(msg);
 }
+/* Recarrega os dados um pouco depois da última conclusão/reabertura,
+   para conferir com o servidor sem travar a tela a cada SS. */
+function scheduleRefreshAfterMutation() {
+  if (refreshAfterMutationTimer) clearTimeout(refreshAfterMutationTimer);
+  refreshAfterMutationTimer = setTimeout(function () {
+    refreshAfterMutationTimer = null;
+    loadLiveData(false);
+  }, 15000);
+}
 function doConcluirReabrir(ss, concluir) {
   var svc = findService(ss);
   if (!svc || !canEditService(svc)) return;
-  function fail() { afterMutation(false, "Não foi possível " + (concluir ? "concluir" : "reabrir") + " a SS " + ss + ". Toque em Atualizar e tente de novo."); }
+  if (Object.prototype.hasOwnProperty.call(pendingDone, ss)) return;
+  /* Otimista: a SS muda de estado na tela na hora (Quadro, Roteiros e
+     detalhes); o servidor confirma atrás. Se ele recusar ou a conexão
+     cair, o estado volta e a pessoa é avisada. Antes, a tela só mudava
+     depois da resposta do servidor E de uma recarga completa dos
+     dados — era isso que fazia concluir demorar tanto. */
+  var prevDone = svc.done;
+  var novoDone = concluir ? Date.now() : null;
+  pendingDone[ss] = novoDone;
+  svc.done = novoDone;
+  render();
+  function ok() {
+    delete pendingDone[ss];
+    scheduleRefreshAfterMutation();
+  }
+  function fail(msg) {
+    delete pendingDone[ss];
+    var s2 = findService(ss);
+    if (s2) s2.done = prevDone;
+    render();
+    alert(msg);
+  }
+  var msgFalha = "Não foi possível " + (concluir ? "concluir" : "reabrir") + " a SS " + ss + ". Toque em Atualizar e tente de novo.";
+  var msgConexao = "Não foi possível falar com o servidor. Verifique a conexão e tente de novo.";
   api("atualizarServico", { ss: ss, acaoServico: concluir ? "concluir" : "reabrir" }).then(function (res) {
-    if (res && res.ok) { afterMutation(true); }
+    if (res && res.ok) { ok(); }
     else if (res && res.erro === "acao_nao_suportada") {
       /* Compatibilidade: o servidor antigo só tem as ações legadas
          complete/reopen, sem atualizarServico. */
       api(concluir ? "complete" : "reopen", { ss: ss }).then(function (r2) {
-        if (r2 && r2.ok) afterMutation(true); else fail();
-      }).catch(function () {
-        afterMutation(false, "Não foi possível falar com o servidor. Verifique a conexão e tente de novo.");
-      });
+        if (r2 && r2.ok) ok(); else fail(msgFalha);
+      }).catch(function () { fail(msgConexao); });
     }
-    else fail();
-  }).catch(function () {
-    afterMutation(false, "Não foi possível falar com o servidor. Verifique a conexão e tente de novo.");
-  });
+    else fail(msgFalha);
+  }).catch(function () { fail(msgConexao); });
 }
 function doExcluirServico(ss) {
   var svc = findService(ss);
@@ -4316,6 +4495,46 @@ function paintUserChip() {
       if (statusEl) statusEl.textContent = "Não foi possível salvar. Tente de novo.";
     });
   });
+  /* Adicionar prazo (14/12/2026): cadastra um tipo de serviço novo com
+     o prazo dele, logo acima da lista. Salva junto com os valores que
+     estiverem na lista, para não perder edição não salva. */
+  var addBtn = $("pzAddBtn"), addName = $("pzNewName"), addTipo = $("pzNewTipo"),
+      addValor = $("pzNewValor"), addStatus = $("pzAddStatus");
+  if (addBtn && addName && addTipo && addValor) {
+    function warnAdd(msg) { if (addStatus) addStatus.textContent = msg; }
+    function doAddPrazo() {
+      var nome = (addName.value || "").trim().replace(/\s+/g, " ");
+      var pv = parseInt(addValor.value, 10);
+      if (!TYPES.length) { warnAdd("Aguarde os dados carregarem e tente de novo."); return; }
+      if (!nome) { warnAdd("Digite o nome do serviço."); addName.focus(); return; }
+      if (isNaN(pv) || pv <= 0) { warnAdd("Digite um valor maior que zero para o prazo."); addValor.focus(); return; }
+      var exists = TYPES.some(function (t) { return normKey(t.name) === normKey(nome); });
+      if (exists) { warnAdd("Esse serviço já tem prazo — altere na lista abaixo e toque em Salvar prazos."); return; }
+      var prazos = collect();
+      if (!prazos) { warnAdd("Confira os valores da lista abaixo: todos os prazos precisam ser maiores que zero."); return; }
+      prazos.push({ tipo: nome, prazoTipo: addTipo.value, prazoValor: pv });
+      addBtn.disabled = true;
+      warnAdd("Adicionando…");
+      api("salvarPrazos", { prazos: prazos }).then(function (res) {
+        addBtn.disabled = false;
+        if (res && res.ok) {
+          TYPES = prazos.map(function (p) { return { name: p.tipo, prazo_tipo: p.prazoTipo, prazo_valor: p.prazoValor }; });
+          lastSig = "";
+          addName.value = ""; addValor.value = "";
+          warnAdd("Prazo adicionado: " + nome + " — agora são " + res.total + " tipos.");
+          renderEditor();
+          loadLiveData(true);
+        } else warnAdd("Não foi possível adicionar. Tente de novo.");
+      }).catch(function () {
+        addBtn.disabled = false;
+        warnAdd("Não foi possível adicionar. Tente de novo.");
+      });
+    }
+    addBtn.addEventListener("click", doAddPrazo);
+    [addName, addValor].forEach(function (inp) {
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); doAddPrazo(); } });
+    });
+  }
   window.renderPrazosEditor = renderEditor;
 })();
 (function () {
@@ -4340,7 +4559,8 @@ function paintUserChip() {
 /* ---------- eventos ---------- */
 $("search").addEventListener("input", function (e) { state.search = e.target.value; state.page = 1; render(); });
 $("elFilter").addEventListener("change", function (e) { state.el = e.target.value; state.page = 1; syncControls(); render(); });
-$("locFilter").addEventListener("change", function (e) { state.loc = e.target.value; state.page = 1; render(); });
+$("locFilter").addEventListener("change", function (e) { state.loc = e.target.value; state.page = 1; syncControls(); render(); });
+$("bairroFilter").addEventListener("change", function (e) { state.bairro = e.target.value; state.page = 1; render(); });
 $("equipeFilter").addEventListener("change", function (e) { state.equipe = e.target.value; state.page = 1; render(); });
 $("tipoFilter").addEventListener("change", function (e) { state.tipo = e.target.value; state.page = 1; render(); });
 $("tipoModeOnly").addEventListener("click", function () { state.tipoMode = "only"; state.page = 1; syncControls(); render(); });
@@ -4363,7 +4583,7 @@ $("cHoje").addEventListener("click", function () { state.view = "quadro"; state.
 $("cPrazo").addEventListener("click", function () { state.view = "quadro"; state.tab = "quadro"; state.filter = state.filter === "prazo" ? "todas" : "prazo"; state.page = 1; syncControls(); render(); });
 $("cAbertas").addEventListener("click", function () { state.view = "quadro"; state.tab = "quadro"; state.filter = "todas"; state.page = 1; syncControls(); render(); });
 $("cConcluidas").addEventListener("click", function () { state.view = "concluidas"; state.concPeriod = "hoje"; state.concPage = 1; render(); });
-$("cTotal").addEventListener("click", function () { state.view = "quadro"; state.tab = "quadro"; state.filter = "todas"; state.search = ""; state.el = ""; state.loc = ""; state.equipe = ""; state.tipo = ""; state.page = 1; syncControls(); render(); });
+$("cTotal").addEventListener("click", function () { state.view = "quadro"; state.tab = "quadro"; state.filter = "todas"; state.search = ""; state.el = ""; state.loc = ""; state.bairro = ""; state.equipe = ""; state.tipo = ""; state.page = 1; syncControls(); render(); });
 $("pagerQuadroPrev").addEventListener("click", function () { if (state.page > 1) { state.page--; render(); } });
 $("pagerQuadroNext").addEventListener("click", function () { state.page++; render(); });
 $("pagerConcPrev").addEventListener("click", function () { if (state.concPage > 1) { state.concPage--; render(); } });
@@ -4450,6 +4670,17 @@ document.addEventListener("click", function (e) {
     if (!txt) return;
     copyToClipboard(txt).then(function (ok) {
       rotTypeCopyState[tipoKey] = { until: Date.now() + 2500, label: ok ? "Lista copiada!" : "Não foi possível copiar — tente de novo" };
+      render();
+    });
+    return;
+  }
+  var copyBairro = e.target && e.target.closest ? e.target.closest("[data-copy-bairro]") : null;
+  if (copyBairro) {
+    var bairroKey = copyBairro.getAttribute("data-copy-bairro");
+    var btxt = (typeof rotBairroTexts !== "undefined" && rotBairroTexts[bairroKey]) || "";
+    if (!btxt) return;
+    copyToClipboard(btxt).then(function (ok) {
+      rotBairroCopyState[bairroKey] = { until: Date.now() + 2500, label: ok ? "Lista copiada!" : "Não foi possível copiar — tente de novo" };
       render();
     });
     return;

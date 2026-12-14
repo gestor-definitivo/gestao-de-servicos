@@ -34,16 +34,24 @@
   .field { margin-top: 1rem; }
   .field:first-child { margin-top: 0; }
   label { display: block; font-size: .8rem; font-weight: 700; color: var(--dim); }
-  input[type="text"], input[type="password"] { width: 100%; margin-top: .25rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: .7rem .75rem; font-size: 1rem; font-family: inherit; min-height: 2.75rem; text-transform: uppercase; }
-  input[type="password"] { text-transform: none; }
+  input[type="text"], input[type="password"] { width: 100%; margin-top: .25rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: .7rem .75rem; font-size: 1rem; font-family: inherit; min-height: 2.75rem; }
+  /* Maiúscula só na identificação (T + números). Na senha, nunca: ao
+     tocar em "Mostrar" o campo vira texto e a senha aparecia toda em
+     maiúscula, mesmo digitada em minúscula (14/12/2026). */
+  #loginUser, #forgotUser { text-transform: uppercase; }
   input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
   .login-row { display: flex; gap: .5rem; align-items: stretch; }
   .login-prefix { flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin-top: .25rem; min-width: 3rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-alt); color: var(--accent); font-size: 1.125rem; font-weight: 800; padding: 0 .75rem; }
   .login-row input { margin-top: .25rem; }
   .pass-wrap { position: relative; }
-  .pass-wrap input { padding-right: 3rem; }
-  .eye-btn { position: absolute; right: .35rem; top: 50%; transform: translateY(-50%); border: none; background: none; color: var(--dim); cursor: pointer; padding: .4rem .5rem; font-size: .875rem; font-weight: 700; font-family: inherit; min-height: 2rem; border-radius: 8px; }
-  .eye-btn:hover { color: var(--accent); background: var(--surface-alt); }
+  .pass-wrap input { padding-right: 2.9rem; }
+  /* Só o símbolo do olho, sem o texto "Mostrar" (pedido de 14/12/2026:
+     o texto ficava sobreposto à senha). O olho nativo do navegador
+     também some, para não aparecer dois olhos. */
+  .pass-wrap input::-ms-reveal, .pass-wrap input::-ms-clear { display: none; }
+  .eye-btn { position: absolute; right: .25rem; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border: none; background: none; color: var(--dim); cursor: pointer; padding: 0; border-radius: 8px; }
+  .eye-btn svg { width: 1.4rem; height: 1.4rem; display: block; }
+  .eye-btn:hover, .eye-btn[aria-pressed="true"] { color: var(--accent); background: var(--surface-alt); }
   .hint { margin: .3rem 0 0; font-size: .8rem; color: var(--dim); }
   .entry-btn { margin-top: 1.5rem; width: 100%; border: none; border-radius: 999px; background: var(--accent); color: var(--on-accent); padding: 1rem 1.5rem; font-size: 1.25rem; font-weight: 800; font-family: inherit; cursor: pointer; min-height: 3.5rem; box-shadow: 0 4px 14px rgba(11,74,115,.28); }
   .entry-btn:active { background: #083a5c; }
@@ -68,12 +76,12 @@
   <p class="entry-desc">Entre com a sua identificação de acesso e a sua senha para ver o painel de serviços do seu lote.</p>
 
   <!-- Modo: entrar -->
-  <form id="loginForm" autocomplete="on">
+  <form id="loginForm" autocomplete="off">
     <div class="field">
       <label for="loginUser">Identificação de acesso</label>
       <div class="login-row" id="loginRow">
         <span class="login-prefix" id="loginPrefix" hidden></span>
-        <input id="loginUser" name="user" type="text" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="Ex.: T + números" required />
+        <input id="loginUser" name="user" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: T + números" required />
       </div>
       <p class="hint" id="loginHint">A identificação começa com a inicial do seu nível (T, G, R, P ou B) seguida dos números.</p>
     </div>
@@ -81,7 +89,7 @@
       <label for="loginPass">Senha</label>
       <div class="pass-wrap">
         <input id="loginPass" name="pass" type="password" autocomplete="current-password" required />
-        <button type="button" class="eye-btn" data-eye="loginPass" aria-label="Mostrar ou esconder a senha">Mostrar</button>
+        <button type="button" class="eye-btn" data-eye="loginPass" aria-label="Mostrar ou esconder a senha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
     </div>
     <p class="entry-status" id="loginStatus" role="status"></p>
@@ -98,14 +106,14 @@
       <label for="firstNew">Senha nova (mínimo 6 caracteres)</label>
       <div class="pass-wrap">
         <input id="firstNew" type="password" autocomplete="new-password" minlength="6" required />
-        <button type="button" class="eye-btn" data-eye="firstNew" aria-label="Mostrar ou esconder a senha">Mostrar</button>
+        <button type="button" class="eye-btn" data-eye="firstNew" aria-label="Mostrar ou esconder a senha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
     </div>
     <div class="field">
       <label for="firstConfirm">Confirme a senha nova</label>
       <div class="pass-wrap">
         <input id="firstConfirm" type="password" autocomplete="new-password" minlength="6" required />
-        <button type="button" class="eye-btn" data-eye="firstConfirm" aria-label="Mostrar ou esconder a senha">Mostrar</button>
+        <button type="button" class="eye-btn" data-eye="firstConfirm" aria-label="Mostrar ou esconder a senha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
     </div>
     <p class="entry-status" id="firstStatus" role="status"></p>
@@ -120,7 +128,7 @@
     <p class="entry-desc" style="margin-top:0">Digite a sua identificação de acesso. Se ela estiver cadastrada, um código de 4 dígitos vai para o seu e-mail.</p>
     <div class="field">
       <label for="forgotUser">Identificação de acesso</label>
-      <input id="forgotUser" type="text" autocapitalize="characters" spellcheck="false" required />
+      <input id="forgotUser" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
     </div>
     <p class="masked-email" id="forgotEmail" hidden></p>
     <div id="forgotStep2" hidden>
@@ -132,14 +140,14 @@
         <label for="forgotNew">Senha nova (mínimo 6 caracteres)</label>
         <div class="pass-wrap">
           <input id="forgotNew" type="password" autocomplete="new-password" minlength="6" />
-          <button type="button" class="eye-btn" data-eye="forgotNew" aria-label="Mostrar ou esconder a senha">Mostrar</button>
+          <button type="button" class="eye-btn" data-eye="forgotNew" aria-label="Mostrar ou esconder a senha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
       </div>
       <div class="field">
         <label for="forgotConfirm">Confirme a senha nova</label>
         <div class="pass-wrap">
           <input id="forgotConfirm" type="password" autocomplete="new-password" minlength="6" />
-          <button type="button" class="eye-btn" data-eye="forgotConfirm" aria-label="Mostrar ou esconder a senha">Mostrar</button>
+          <button type="button" class="eye-btn" data-eye="forgotConfirm" aria-label="Mostrar ou esconder a senha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
       </div>
     </div>
@@ -229,14 +237,18 @@
     e.target.value = (e.target.value || "").toUpperCase().replace(/\s+/g, "");
   });
 
-  /* Olho para mostrar/esconder a senha. */
+  /* Olho para mostrar/esconder a senha: só o símbolo, sem texto. */
+  var EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
   Array.prototype.forEach.call(document.querySelectorAll("[data-eye]"), function (btn) {
     btn.addEventListener("click", function () {
       var input = document.getElementById(btn.getAttribute("data-eye"));
       if (!input) return;
       var show = input.type === "password";
       input.type = show ? "text" : "password";
-      btn.textContent = show ? "Esconder" : "Mostrar";
+      btn.innerHTML = show ? EYE_OFF_SVG : EYE_SVG;
+      btn.setAttribute("aria-pressed", show ? "true" : "false");
+      btn.setAttribute("aria-label", show ? "Esconder a senha" : "Mostrar a senha");
     });
   });
 
