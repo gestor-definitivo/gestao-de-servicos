@@ -217,7 +217,8 @@
   body:not(.layout-notebook) #mtPlanilhas,
   body:not(.layout-notebook) #mtSeguranca,
   body:not(.layout-notebook) #mtConfig,
-  body:not(.layout-notebook) #mtAcessos { display: none; }
+  body:not(.layout-notebook) #mtAcessos,
+  body:not(.layout-notebook) #mtSobre { display: none; }
   .menu-btn { display: none; }
   body:not(.layout-notebook) .menu-btn {
     display: inline-flex; align-items: center; justify-content: center;
@@ -997,7 +998,7 @@
     <ul class="types" id="listTypes"></ul>
   </div>
 
-  <footer id="pageFooter">Gestor Definitivo — painel do seu lote, com os dados do banco. <span id="liveUpdated"></span></footer>
+  <footer id="pageFooter">Gestor Definitivo — desenvolvido por <strong>Victor Hugo Resende Ferreira</strong>. <span id="liveUpdated"></span></footer>
   </div>
 
   <div id="viewMainConcluidas" hidden>
@@ -1262,6 +1263,40 @@
   </div>
 
   <div id="viewMainAcessos" hidden></div>
+
+  <div id="viewMainSobre" hidden>
+    <header class="view-head">
+      <h1>Sobre o Gestor Definitivo</h1>
+      <p class="vsub">Por que este sistema existe e para onde ele vai.</p>
+    </header>
+    <section class="chart-card" style="margin-top:1rem" aria-label="Por que desenvolvemos">
+      <h2>Por que desenvolvemos</h2>
+      <p class="csub" style="font-size:.98rem;line-height:1.65;color:var(--text)">
+        O Gestor Definitivo nasceu da rotina real de quem acompanha os serviços do Lote IV:
+        centenas de SS espalhadas em planilhas, prazos vencendo sem ninguém perceber,
+        majoração acumulando em silêncio e a programação das equipes feita no escuro.
+        A gente precisava enxergar, num lugar só e em tempo real, o que está vencendo,
+        o que já venceu, onde o problema está concentrado e quem está disponível para executar —
+        inclusive nos dias de leitura, quando parte da equipe sai da produção.
+      </p>
+    </section>
+    <section class="chart-card" style="margin-top:1rem" aria-label="Nosso objetivo">
+      <h2>Nosso objetivo</h2>
+      <p class="csub" style="font-size:.98rem;line-height:1.65;color:var(--text)">
+        Nenhuma SS majorar por falta de visibilidade. O objetivo é transformar a planilha
+        parada em painel vivo: prazo contado da última tramitação com semáforo,
+        roteiros por EL, localidade, bairro, rua e tipo para programar a equipe certa no lugar certo,
+        calendário de leitura para não programar quem está lendo, e índices honestos de
+        execução e majoração — por dia, semana e mês — a partir da planilha de executados.
+        Menos prazo perdido, menos retrabalho, e decisão tomada com número na mão, não no achismo.
+      </p>
+      <p class="csub" style="font-size:.98rem;line-height:1.65;color:var(--text)">
+        Feito por quem vive a operação, para quem vive a operação.
+      </p>
+      <p style="margin-top:1rem;font-weight:700">Desenvolvido por Victor Hugo Resende Ferreira</p>
+      <p class="csub">Gestor Definitivo · Gestão de Serviços · Lote IV</p>
+    </section>
+  </div>
 </main>
 
 <nav class="sheet-tabs" aria-label="Abas principais">
@@ -1310,6 +1345,10 @@
     <button type="button" class="sheet-tab" id="mtAcessos" title="Acessos" data-mainview="acessos" aria-label="Aba Acessos — visitas ao painel" aria-pressed="false" hidden>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
       <span>Acessos</span>
+    </button>
+    <button type="button" class="sheet-tab" id="mtSobre" title="Sobre" data-mainview="sobre" aria-label="Aba Sobre — por que o sistema foi desenvolvido" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      <span>Sobre</span>
     </button>
     <div class="st-spacer" aria-hidden="true"></div>
   </div>
@@ -2808,7 +2847,8 @@ function render() {
   $("viewMainConfig").hidden = state.view !== "config";
   $("viewMainSeguranca").hidden = state.view !== "seguranca" || !canManageUsers();
   $("viewMainAcessos").hidden = state.view !== "acessos" || !canSeeAcessos();
-  [["mtQuadro", "quadro"], ["mtConcluidas", "concluidas"], ["mtGraficos", "graficos"], ["mtRoteiros", "roteiros"], ["mtCalendario", "calendario"], ["mtPlanilhas", "planilhas"], ["mtSeguranca", "seguranca"], ["mtAcessos", "acessos"], ["mtConfig", "config"]].forEach(function (pair) {
+  $("viewMainSobre").hidden = state.view !== "sobre";
+  [["mtQuadro", "quadro"], ["mtConcluidas", "concluidas"], ["mtGraficos", "graficos"], ["mtRoteiros", "roteiros"], ["mtCalendario", "calendario"], ["mtPlanilhas", "planilhas"], ["mtSeguranca", "seguranca"], ["mtAcessos", "acessos"], ["mtConfig", "config"], ["mtSobre", "sobre"]].forEach(function (pair) {
     var btn = $(pair[0]);
     if (!btn) return;
     var active = state.view === pair[1];
@@ -6518,7 +6558,7 @@ Array.prototype.forEach.call(
 (function () {
   var btn = $("menuBtn"), panel = $("menuPanel");
   if (!btn || !panel) return;
-  var ids = ["mtPlanilhas", "mtSeguranca", "mtConfig", "mtAcessos"];
+  var ids = ["mtPlanilhas", "mtSeguranca", "mtConfig", "mtAcessos", "mtSobre"];
   function montar() {
     panel.innerHTML = "";
     ids.forEach(function (id) {
