@@ -199,7 +199,48 @@
   .sheet-tab.active { background: var(--bg); color: var(--accent); border: 1px solid var(--border); border-bottom: none; border-top: 3px solid var(--accent); box-shadow: 0 -2px 8px rgba(0,0,0,.06); margin-bottom: -1px; }
   .sheet-tab .st-badge { display: none; flex-shrink: 0; white-space: nowrap; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--dim); padding: .1rem .5rem; font-size: .72rem; font-weight: 700; }
   .sheet-tab .st-badge.danger { background: var(--surface); border-color: var(--border); color: var(--danger); }
-  @media (min-width: 420px) { .sheet-tab .st-badge { display: inline-block; } }
+  /* Celular: 9 abas só com símbolo; o número vira selinho no canto do ícone,
+     sem apertar nem sobrepor (antes o selo ficava ao lado e espremia tudo). */
+  body:not(.layout-notebook) .sheet-tabs .st-row { gap: 0; padding: .3rem .15rem 0; }
+  body:not(.layout-notebook) .sheet-tab { min-height: 56px; padding: .45rem .1rem; border-radius: .8rem .8rem 0 0; }
+  body:not(.layout-notebook) .sheet-tab svg { width: 1.4rem; height: 1.4rem; }
+  body:not(.layout-notebook) .sheet-tab .st-badge {
+    display: inline-block; position: absolute; top: .18rem; right: 50%; margin-right: -1.55rem;
+    padding: .02rem .32rem; font-size: .62rem; line-height: 1.25; z-index: 1;
+    background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+  }
+  body:not(.layout-notebook) .sheet-tab .st-badge:empty { display: none; }
+  body:not(.layout-notebook) .sheet-tab .st-badge.danger { background: var(--danger-solid); border-color: var(--danger-solid); color: #fff; }
+  /* Celular: embaixo só as principais (Quadro, Concluídas, Gráficos, Roteiros,
+     Calendário). Planilhas, Segurança, Configurações e Acessos vão para o
+     menu de três risquinhos no canto superior direito. */
+  body:not(.layout-notebook) #mtPlanilhas,
+  body:not(.layout-notebook) #mtSeguranca,
+  body:not(.layout-notebook) #mtConfig,
+  body:not(.layout-notebook) #mtAcessos { display: none; }
+  .menu-btn { display: none; }
+  body:not(.layout-notebook) .menu-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: fixed; top: .6rem; right: .6rem; z-index: 45;
+    width: 2.9rem; height: 2.9rem; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--accent); box-shadow: 0 2px 10px rgba(16,42,58,.16); cursor: pointer;
+  }
+  .menu-btn svg { width: 1.5rem; height: 1.5rem; }
+  .menu-panel {
+    position: fixed; top: 3.8rem; right: .6rem; z-index: 46; min-width: 15rem;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 1rem;
+    box-shadow: 0 12px 32px rgba(16,42,58,.22); padding: .45rem;
+  }
+  .menu-panel[hidden] { display: none; }
+  .menu-item {
+    display: flex; align-items: center; gap: .7rem; width: 100%;
+    min-height: 3rem; padding: .55rem .7rem; border: none; border-radius: .7rem;
+    background: none; font-family: inherit; font-size: 1rem; font-weight: 600;
+    color: var(--text); cursor: pointer; text-align: left;
+  }
+  .menu-item:active, .menu-item.active { background: var(--surface-alt); color: var(--accent); }
+  .menu-item svg { width: 1.35rem; height: 1.35rem; flex-shrink: 0; color: var(--accent); }
   @media (min-width: 640px) { .sheet-tab { flex: none; padding-left: 1.5rem; padding-right: 1.5rem; font-size: .95rem; } .sheet-tabs .st-spacer { flex: 1; } }
   /* Gráficos */
   .view-head { padding: 1.25rem 0 0; }
@@ -555,6 +596,28 @@
   .eq-remove { border: 1px solid var(--border); background: var(--surface); color: var(--danger); border-radius: 999px; padding: .3rem .7rem; font-size: .82rem; font-weight: 700; font-family: inherit; cursor: pointer; }
   /* ===== Aba Configurações ===== */
   .config-section { margin-top: 1.5rem; }
+  /* Seções recolhíveis (setinha no título): Configurações e Gráficos */
+  .config-section > h2, .chart-card > h2 { cursor: pointer; user-select: none; }
+  .config-section > h2::after, .chart-card > h2::after {
+    content: "▾"; float: right; color: var(--dim); font-size: 1.1em; transition: transform .2s ease;
+  }
+  .config-section.fechada > h2::after, .chart-card.fechada > h2::after { transform: rotate(-90deg); }
+  .config-section.fechada > *:not(h2), .chart-card.fechada > *:not(h2) { display: none; }
+  .config-section.fechada { padding-bottom: .2rem; border-bottom: 1px solid var(--border); }
+  /* Cartões condensados das SS executadas */
+  .exec-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: .6rem; margin-top: .6rem; }
+  .exec-card { border: 1px solid var(--border); border-radius: .8rem; padding: .65rem .8rem; background: var(--surface); }
+  .exec-card .ec-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  .exec-card .ec-ss { font-weight: 800; font-size: .95rem; }
+  .exec-card .ec-badge { border-radius: 999px; padding: .08rem .55rem; font-size: .78rem; font-weight: 800; white-space: nowrap; }
+  .exec-card .ec-badge.maj { background: var(--danger-bg); color: var(--danger); }
+  .exec-card .ec-badge.ok { background: var(--ok-bg, #e6f4ec); color: var(--ok); }
+  .exec-card .ec-tipo { font-weight: 600; margin-top: .25rem; }
+  .exec-card .ec-meta { color: var(--dim); font-size: .85rem; margin-top: .2rem; line-height: 1.45; }
+  details.exec-detalhe { margin-top: 1rem; }
+  details.exec-detalhe > summary { cursor: pointer; font-weight: 700; font-size: 1rem; list-style: none; }
+  details.exec-detalhe > summary::after { content: " ▾"; color: var(--dim); }
+  details.exec-detalhe:not([open]) > summary::after { content: " ▸"; }
   .config-section h2 { font-size: 1rem; font-weight: 700; margin: 0; }
   .config-section .config-desc { margin: .35rem 0 0; font-size: .875rem; color: var(--dim); max-width: 46rem; }
   .config-section .view-mode { margin-top: .75rem; max-width: 46rem; }
@@ -705,8 +768,9 @@
   .export-btn:disabled { opacity: .6; cursor: wait; }
   /* Tabelas simples (usuários, regras, reconciliação, acessos) */
   .tbl-wrap { margin-top: .75rem; overflow-x: auto; border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 2px rgba(16,42,58,.08); }
-  table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; min-width: 34rem; }
-  table.tbl th, table.tbl td { text-align: left; padding: .6rem .75rem; border-top: 1px solid var(--border); vertical-align: top; }
+  table.tbl { width: 100%; border-collapse: collapse; font-size: .92rem; min-width: 64rem; }
+  table.tbl th, table.tbl td { text-align: left; padding: .6rem .8rem; border-top: 1px solid var(--border); vertical-align: middle; white-space: nowrap; }
+  table.tbl td:nth-child(2), table.tbl td:nth-child(5) { white-space: normal; min-width: 11rem; }
   table.tbl tr:first-child th, table.tbl tr:first-child td { border-top: none; }
   table.tbl th { font-size: .78rem; color: var(--dim); text-transform: uppercase; letter-spacing: .03em; }
   .lvl-pill { display: inline-flex; border-radius: 999px; padding: .15rem .6rem; font-size: .78rem; font-weight: 800; white-space: nowrap; background: var(--surface-alt); color: var(--text); }
@@ -782,6 +846,10 @@
 </style>
 </head>
 <body>
+<button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir menu — Planilhas, Segurança, Configurações e Acessos" aria-expanded="false">
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+</button>
+<div class="menu-panel" id="menuPanel" hidden></div>
 <main>
   <div id="viewMainQuadro">
   <header class="top">
@@ -950,6 +1018,11 @@
       <button type="button" class="rot-mode-btn" data-conc-period="30d" aria-pressed="false">Últimos 30 dias</button>
       <button type="button" class="rot-mode-btn" data-conc-period="todas" aria-pressed="false">Todas</button>
     </div>
+    <div class="period-seg" role="group" aria-label="Executadas ou não executadas" style="margin-top:.5rem">
+      <button type="button" class="rot-mode-btn active" data-conc-exec="todas" aria-pressed="true">Todas</button>
+      <button type="button" class="rot-mode-btn" data-conc-exec="executadas" aria-pressed="false">Executadas</button>
+      <button type="button" class="rot-mode-btn" data-conc-exec="nao" aria-pressed="false">Não executadas</button>
+    </div>
     <div class="quad-actions" id="concActions" hidden style="margin-top:1rem">
       <button type="button" class="action-btn danger" id="concDeleteAllBtn">Excluir todas as concluídas desta lista</button>
     </div>
@@ -995,17 +1068,6 @@
           </button>
         </div>
         <button type="button" class="vm-auto-btn" id="vmBtnAuto" hidden>Voltar ao automático</button>
-      </div>
-    </section>
-
-    <section aria-label="Aparência" class="config-section">
-      <h2>Aparência</h2>
-      <div class="appearance-card">
-        <p class="appearance-text" role="status"><strong>Tema claro</strong><span> — sempre ativo, no notebook e no celular</span></p>
-        <span class="appearance-pill" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          Claro
-        </span>
       </div>
     </section>
 
@@ -1621,7 +1683,7 @@ var resumoBancoData = null;
 var offlineMode = false;
 var offlineAt = 0;
 
-var state = { view: "quadro", tab: "quadro", filter: "todas", search: "", el: "", loc: "", bairro: "", equipe: "", tipo: "", tipoMode: "only", detail: null, rotEl: null, rotLoc: null, rotMode: "rua", page: 1, perPage: 50, concSearch: "", concPeriod: "hoje", concPage: 1 };
+var state = { view: "quadro", tab: "quadro", filter: "todas", search: "", el: "", loc: "", bairro: "", equipe: "", tipo: "", tipoMode: "only", detail: null, rotEl: null, rotLoc: null, rotMode: "rua", rotBairro: "", rotTipo: "", concExec: "todas", page: 1, perPage: 50, concSearch: "", concPeriod: "hoje", concPage: 1 };
 var rotCopyState = { until: 0, label: "" };
 var rotTypeCopyState = {};
 var rotTipoTexts = {};
@@ -2133,7 +2195,7 @@ function stampStr(ts) {
 function updateLiveStatus() {
   var msg;
   if (offlineMode) msg = "Sem conexão — mostrando os dados da última leitura (" + stampStr(offlineAt) + "). A página tenta de novo sozinha quando a internet voltar.";
-  else if (lastLoadOk && lastLoadAt) msg = "Dados atualizados às " + liveTimeStr(lastLoadAt) + " — " + SERVICES.length + " serviços lidos. Atualização automática a cada 5 minutos.";
+  else if (lastLoadOk && lastLoadAt) msg = "Dados atualizados às " + liveTimeStr(lastLoadAt) + " — " + SERVICES.length + " serviços lidos. Atualização automática a cada 10 minutos.";
   else if (lastLoadOk === false && dataLoaded) msg = "Não foi possível atualizar agora — mostrando os dados da última leitura (" + stampStr(lastLoadAt) + "). Toque em Atualizar para tentar de novo.";
   else if (lastLoadOk === false) msg = "Não foi possível carregar os dados agora. Verifique a conexão e toque em Atualizar para tentar de novo.";
   else msg = "Carregando os dados…";
@@ -2177,6 +2239,8 @@ function devRowHTML(s) {
     html += '<button type="button" class="dev-btn" data-dev="reopen" data-ss="' + esc(s.os) + '">Reabrir</button>';
     html += '<button type="button" class="dev-btn danger" data-dev="delete" data-ss="' + esc(s.os) + '">Excluir</button>';
   } else {
+    html += '<button type="button" class="dev-btn" data-prog-ss="' + esc(s.os) + '">' +
+      (s.prog ? "Reprogramar" : "Programar") + "</button>";
     html += '<button type="button" class="dev-btn danger" data-dev="complete" data-ss="' + esc(s.os) + '">Concluir</button>';
   }
   html += "</div>";
@@ -2777,6 +2841,9 @@ function renderConcluidas(now) {
     if (state.concPeriod === "hoje" && !isSameDayMs(s.done, now)) return false;
     if (state.concPeriod === "7d" && s.done < now - 7 * 86400000) return false;
     if (state.concPeriod === "30d" && s.done < now - 30 * 86400000) return false;
+    var naoExec = /não executado/i.test(String(s.obs || ""));
+    if (state.concExec === "executadas" && naoExec) return false;
+    if (state.concExec === "nao" && !naoExec) return false;
     if (q) {
       var osRaw = String(s.os || "").toLowerCase();
       var osDigits = osRaw.replace(/\D/g, "");
@@ -2785,6 +2852,11 @@ function renderConcluidas(now) {
     }
     return true;
   }).sort(function (a, b) { return b.done - a.done; });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-conc-exec]"), function (b) {
+    var v = b.getAttribute("data-conc-exec");
+    b.classList.toggle("active", state.concExec === v);
+    b.setAttribute("aria-pressed", state.concExec === v ? "true" : "false");
+  });
   $("concSub").textContent = list.length + (list.length === 1 ? " serviço concluído" : " serviços concluídos") +
     (state.concPeriod === "hoje" ? " hoje" : state.concPeriod === "7d" ? " nos últimos 7 dias" : state.concPeriod === "30d" ? " nos últimos 30 dias" : " no total") + ".";
   $("emptyConcluidas").hidden = list.length > 0;
@@ -3008,23 +3080,21 @@ function execucaoPeriodoHTML(list, now) {
   html += listaGrupos("Por tipo de serviço", agrupar(
     function (s) { return s.tipo; },
     function (s) { return s.tipo; }));
-  html += '<h3 style="margin:1rem 0 .3rem;font-size:1rem">SS executadas — início, fim e quanto majorou</h3>' +
-    '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>SS</th><th>Serviço</th><th>Localidade</th>' +
-    "<th>Equipe</th><th>Início (tramitação)</th><th>Fim (execução)</th><th>Tempo</th><th>Prazo</th><th>Majoração</th></tr></thead><tbody>" +
+  html += '<details class="exec-detalhe"><summary>SS executadas — abertura, execução e majoração (' +
+    exec.length + ')</summary><div class="exec-cards">' +
     exec.slice(0, 100).map(function (e) {
       var s = e.s;
-      return "<tr><td>" + esc(s.os) + "</td><td>" + esc(s.tipo) + "</td>" +
-        "<td>" + esc(locLabel(s.loc)) + "</td>" +
-        "<td>" + esc(displayEquipe(s.eq) || "—") + "</td>" +
-        "<td>" + esc(fmtDateTime(s.tram)) + "</td>" +
-        "<td>" + esc(fmtDateTime(s.done)) + "</td>" +
-        "<td>" + esc(fmtDuracao(e.tempo)) + "</td>" +
-        "<td>" + esc(prazoLabel(s.pt, s.pv)) + "</td>" +
-        '<td>' + (e.vezes > 0
-          ? '<strong style="color:var(--danger)">' + e.vezes + "×</strong> (atraso " + esc(fmtDuracao(e.atraso)) + ")"
-          : '<span style="color:var(--ok);font-weight:600">no prazo</span>') + "</td></tr>";
-    }).join("") + "</tbody></table></div>" +
+      return '<div class="exec-card"><div class="ec-top"><span class="ec-ss">' + esc(s.os) + "</span>" +
+        (e.vezes > 0
+          ? '<span class="ec-badge maj">' + e.vezes + "× majorou</span>"
+          : '<span class="ec-badge ok">no prazo</span>') +
+        '</div><div class="ec-tipo">' + esc(s.tipo) + "</div>" +
+        '<div class="ec-meta">Abriu ' + esc(fmtDateTime(s.tram)) + "<br>Executou " +
+        esc(fmtDateTime(s.done)) + "<br>" + esc(locLabel(s.loc)) +
+        (displayEquipe(s.eq) ? " · " + esc(displayEquipe(s.eq)) : "") + "</div></div>";
+    }).join("") + "</div>" +
     (exec.length > 100 ? '<p class="csub">Mostrando as 100 que mais majoraram, de ' + exec.length + " executadas no período.</p>" : "") +
+    "</details>" +
     "</section>";
   return html;
 }
@@ -3247,7 +3317,7 @@ function expCurtoTipo(t) {
 }
 /* Desenha pizza/rosca em canvas e devolve PNG base64 (sem o prefixo). */
 function expPiePNG(titulo, rows, rosca) {
-  var W = 780, H = 560, esc = 2;
+  var W = 920, H = 640, esc = 2;
   var cv = document.createElement("canvas");
   cv.width = W * esc; cv.height = H * esc;
   var ctx = cv.getContext("2d");
@@ -3257,11 +3327,16 @@ function expPiePNG(titulo, rows, rosca) {
   ctx.strokeStyle = "#d7e1e8";
   ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
   ctx.fillStyle = "#16232c";
-  ctx.font = "bold 25px Calibri, Arial, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(titulo, W / 2, 42);
+  var tamTitulo = 28;
+  ctx.font = "bold " + tamTitulo + "px Calibri, Arial, sans-serif";
+  while (ctx.measureText(titulo).width > W - 40 && tamTitulo > 18) {
+    tamTitulo -= 2;
+    ctx.font = "bold " + tamTitulo + "px Calibri, Arial, sans-serif";
+  }
+  ctx.fillText(titulo, W / 2, 46);
   var total = rows.reduce(function (a, r) { return a + r.value; }, 0) || 1;
-  var cx = 265, cy = 300, raio = 185;
+  var cx = 295, cy = 345, raio = 220;
   var ang = -Math.PI / 2;
   rows.forEach(function (r, i) {
     var fatia = (r.value / total) * Math.PI * 2;
@@ -3284,7 +3359,7 @@ function expPiePNG(titulo, rows, rosca) {
   }
   /* porcentagens nas fatias */
   ang = -Math.PI / 2;
-  ctx.font = "bold 19px Calibri, Arial, sans-serif";
+  ctx.font = "bold 22px Calibri, Arial, sans-serif";
   rows.forEach(function (r) {
     var fatia = (r.value / total) * Math.PI * 2;
     var pctTxt = Math.round(r.value / total * 100) + "%";
@@ -3301,18 +3376,18 @@ function expPiePNG(titulo, rows, rosca) {
   });
   /* legenda à direita */
   ctx.textAlign = "left";
-  ctx.font = "19px Calibri, Arial, sans-serif";
-  var ly = 150;
+  ctx.font = "21px Calibri, Arial, sans-serif";
+  var ly = 170;
   rows.forEach(function (r, i) {
     ctx.fillStyle = "#" + (r.color || EXP.paleta[i % EXP.paleta.length]);
-    ctx.fillRect(500, ly - 14, 18, 18);
+    ctx.fillRect(565, ly - 15, 20, 20);
     ctx.fillStyle = "#24313a";
     var rotulo = r.label + " (" + r.value + ")";
-    while (ctx.measureText(rotulo).width > 245 && rotulo.length > 4) {
+    while (ctx.measureText(rotulo).width > 305 && rotulo.length > 4) {
       rotulo = rotulo.slice(0, -2);
     }
-    ctx.fillText(rotulo, 528, ly + 1);
-    ly += 34;
+    ctx.fillText(rotulo, 596, ly + 1);
+    ly += 40;
   });
   return cv.toDataURL("image/png").split(",")[1];
 }
@@ -3321,11 +3396,11 @@ function expEstilo(cel, corFundo, corTexto, tamanho, bold, alinhamento) {
   cel.font = { name: "Calibri", size: tamanho || 11, bold: !!bold, color: { argb: "FF" + (corTexto || "16232C") } };
   cel.alignment = { horizontal: alinhamento || "left", vertical: "middle", wrapText: true };
 }
-function expTabela(ws, linhaTitulo, coluna, titulo, cabecalho, rows) {
+function expTabela(ws, linhaTitulo, coluna, titulo, cabecalho, rows, semPct) {
   ws.mergeCells(linhaTitulo, coluna, linhaTitulo, coluna + 2);
   var t = ws.getCell(linhaTitulo, coluna);
   t.value = titulo;
-  expEstilo(t, EXP.teal, "FFFFFF", 12, true);
+  expEstilo(t, EXP.teal, "FFFFFF", 13, true);
   ws.getRow(linhaTitulo).height = 26;
   cabecalho.forEach(function (h, i) {
     var c = ws.getCell(linhaTitulo + 1, coluna + i);
@@ -3336,9 +3411,12 @@ function expTabela(ws, linhaTitulo, coluna, titulo, cabecalho, rows) {
   rows.forEach(function (r, i) {
     var linha = linhaTitulo + 2 + i;
     var fundo = i % 2 === 0 ? EXP.claro : null;
-    var a = ws.getCell(linha, coluna); a.value = r.label; expEstilo(a, fundo, null, 11, false);
-    var b = ws.getCell(linha, coluna + 1); b.value = r.qtd; expEstilo(b, fundo, null, 11, false, "center");
-    var c = ws.getCell(linha, coluna + 2); c.value = r.qtd / total; c.numFmt = "0.0%"; expEstilo(c, fundo, null, 11, false, "center");
+    var a = ws.getCell(linha, coluna); a.value = r.label; expEstilo(a, fundo, null, 12, false);
+    var b = ws.getCell(linha, coluna + 1); b.value = r.qtd; expEstilo(b, fundo, null, 12, false, "center");
+    var c = ws.getCell(linha, coluna + 2);
+    if (!semPct) { c.value = r.qtd / total; c.numFmt = "0.0%"; }
+    expEstilo(c, fundo, null, 12, false, "center");
+    ws.getRow(linha).height = 21;
   });
   return linhaTitulo + 2 + rows.length;
 }
@@ -3346,11 +3424,12 @@ function expDetalhe(wb, nome, cabecalho, rows, corAba) {
   var ws = wb.addWorksheet(nome, { properties: { tabColor: corAba } });
   ws.addRow(cabecalho);
   rows.forEach(function (r) { ws.addRow(r); });
-  ws.getRow(1).height = 30;
-  ws.getRow(1).eachCell(function (c) { expEstilo(c, EXP.azul, "FFFFFF", 11, true, "center"); });
+  ws.getRow(1).height = 34;
+  ws.getRow(1).eachCell(function (c) { expEstilo(c, EXP.azul, "FFFFFF", 12, true, "center"); });
   for (var r = 2; r <= rows.length + 1; r++) {
+    ws.getRow(r).height = 22;
     ws.getRow(r).eachCell(function (c, col) {
-      expEstilo(c, r % 2 === 0 ? EXP.claro : null, null, 11, false,
+      expEstilo(c, r % 2 === 0 ? EXP.claro : null, null, 12, false,
         col > 1 && typeof c.value === "number" ? "center" : "left");
     });
   }
@@ -3387,13 +3466,13 @@ async function exportExcel(kind, btn) {
   /* ---------- aba Painel ---------- */
   var p = wb.addWorksheet("Painel", { properties: { tabColor: EXP.teal } });
   p.views = [{ showGridLines: false }];
-  [19, 19, 19, 19, 19, 19].forEach(function (w, i) { p.getColumn(i + 1).width = w; });
+  for (var ci = 1; ci <= 12; ci++) p.getColumn(ci).width = 16.5;
   var tituloKind = kind === "completo" ? "Exportação completa"
     : kind === "majoracao" ? "Exportação de majoração" : "Exportação de perda de prazos";
-  p.mergeCells(1, 1, 1, 6);
+  p.mergeCells(1, 1, 1, 12);
   var t1 = p.getCell(1, 1); t1.value = "  Gestor Definitivo — Lote IV";
   expEstilo(t1, EXP.azul, "FFFFFF", 18, true); p.getRow(1).height = 40;
-  p.mergeCells(2, 1, 2, 6);
+  p.mergeCells(2, 1, 2, 12);
   var t2 = p.getCell(2, 1);
   t2.value = "  " + tituloKind + " · " + fmtDateTime(now) + " · filtro do Quadro aplicado";
   expEstilo(t2, EXP.teal, "FFFFFF", 11, false); p.getRow(2).height = 24;
@@ -3413,14 +3492,16 @@ async function exportExcel(kind, btn) {
     ["No prazo", c.prazo, EXP.verde], ["Concluídas", c.concluidas, EXP.teal]
   ];
   kpis.forEach(function (k, i) {
-    var n = p.getCell(4, i + 1); n.value = k[1];
-    expEstilo(n, k[2], "FFFFFF", 26, true, "center");
-    var r = p.getCell(5, i + 1); r.value = k[0];
-    expEstilo(r, k[2], "FFFFFF", 11, true, "center");
+    p.mergeCells(4, i * 2 + 1, 4, i * 2 + 2);
+    p.mergeCells(5, i * 2 + 1, 5, i * 2 + 2);
+    var n = p.getCell(4, i * 2 + 1); n.value = k[1];
+    expEstilo(n, k[2], "FFFFFF", 30, true, "center");
+    var r = p.getCell(5, i * 2 + 1); r.value = k[0];
+    expEstilo(r, k[2], "FFFFFF", 12, true, "center");
   });
-  p.getRow(4).height = 42; p.getRow(5).height = 22;
+  p.getRow(4).height = 48; p.getRow(5).height = 24;
 
-  p.mergeCells(7, 1, 7, 6);
+  p.mergeCells(7, 1, 7, 12);
   var dest = p.getCell(7, 1);
   dest.value = "SS abertas majoradas: " + data.maj.length +
     "   ·   Majorações no total: " + majTotal +
@@ -3428,7 +3509,7 @@ async function exportExcel(kind, btn) {
   expEstilo(dest, EXP.destaque, EXP.azul, 12, true, "center");
   p.getRow(7).height = 28;
 
-  p.mergeCells(9, 1, 9, 6);
+  p.mergeCells(9, 1, 9, 12);
   var cl = p.getCell(9, 1); cl.value = "Como ler esta planilha";
   expEstilo(cl, null, EXP.azul, 13, true);
   [
@@ -3438,7 +3519,7 @@ async function exportExcel(kind, btn) {
     "•  Abas \"Detalhe\": a lista SS por SS. A aba Resumos traz os mesmos números por grupo, com % do total.",
     "•  Os gráficos abaixo mostram onde o problema está concentrado: EL, tipo de serviço, equipe e faixa de atraso."
   ].forEach(function (txt, i) {
-    p.mergeCells(10 + i, 1, 10 + i, 6);
+    p.mergeCells(10 + i, 1, 10 + i, 12);
     var cel = p.getCell(10 + i, 1); cel.value = txt;
     expEstilo(cel, null, "24313A", 11, false);
     p.getRow(10 + i).height = 20;
@@ -3478,48 +3559,54 @@ async function exportExcel(kind, btn) {
   graficos.forEach(function (g, i) {
     if (!g[1].length) return;
     var imgId = wb.addImage({ base64: expPiePNG(g[0], g[1], g[2]), extension: "png" });
-    var col = i % 2 === 0 ? 0 : 3;
-    var row = 15 + Math.floor(i / 2) * 28;
-    p.addImage(imgId, { tl: { col: col, row: row }, ext: { width: 560, height: 402 } });
+    var col = (i % 3) * 4;
+    var row = 15 + Math.floor(i / 3) * 27;
+    p.addImage(imgId, { tl: { col: col, row: row }, ext: { width: 640, height: 445 } });
   });
   p.pageSetup = { orientation: "landscape", paperSize: 8, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
 
-  /* ---------- aba Resumos ---------- */
+  /* ---------- aba Resumos (página ampla, 3 colunas de tabelas) ---------- */
   var res = wb.addWorksheet("Resumos", { properties: { tabColor: EXP.azul } });
   res.views = [{ showGridLines: false }];
-  [34, 12, 13, 3, 34, 12, 13].forEach(function (w, i) { res.getColumn(i + 1).width = w; });
-  var linhaEsq = 1, linhaDir = 1;
+  [46, 14, 14, 3, 46, 14, 14, 3, 46, 14, 14].forEach(function (w, i) { res.getColumn(i + 1).width = w; });
+  res.mergeCells(1, 1, 1, 11);
+  var rt1 = res.getCell(1, 1); rt1.value = "  Resumos — Gestor Definitivo · Lote IV";
+  expEstilo(rt1, EXP.azul, "FFFFFF", 16, true); res.getRow(1).height = 36;
+  res.mergeCells(2, 1, 2, 11);
+  var rt2 = res.getCell(2, 1);
+  rt2.value = "  " + tituloKind + " · " + fmtDateTime(now) + " · filtro do Quadro aplicado";
+  expEstilo(rt2, EXP.teal, "FFFFFF", 11, false); res.getRow(2).height = 22;
+  var tabelasRes = [];
   if (kind === "completo") {
-    res.mergeCells(1, 1, 1, 3);
-    var tg = res.getCell(1, 1); tg.value = "Resumo geral";
-    expEstilo(tg, EXP.teal, "FFFFFF", 12, true); res.getRow(1).height = 26;
-    var medidas = [["Medida", "SS"], ["Total", c.total], ["Abertas", c.abertas],
-      ["Vencidas", c.vencidas], ["Vencem hoje", c.hoje], ["No prazo", c.prazo],
-      ["Concluídas", c.concluidas], ["SS abertas majoradas", data.maj.length],
-      ["Majorações no total", majTotal], ["SS fora do prazo", data.perda.length]];
-    medidas.forEach(function (m, i) {
-      var linha = 2 + i, cab = i === 0;
-      var a = res.getCell(linha, 1); a.value = m[0];
-      expEstilo(a, cab ? EXP.azul : (i % 2 ? EXP.claro : null), cab ? "FFFFFF" : null, 11, cab);
-      var b = res.getCell(linha, 2); b.value = m[1];
-      expEstilo(b, cab ? EXP.azul : (i % 2 ? EXP.claro : null), cab ? "FFFFFF" : null, 11, cab, "center");
-    });
-    linhaEsq = 2 + medidas.length + 1;
+    tabelasRes.push({ titulo: "Resumo geral", cab: ["Medida", "SS", ""], rows: [
+      { label: "Total", qtd: c.total }, { label: "Abertas", qtd: c.abertas },
+      { label: "Vencidas", qtd: c.vencidas }, { label: "Vencem hoje", qtd: c.hoje },
+      { label: "No prazo", qtd: c.prazo }, { label: "Concluídas", qtd: c.concluidas },
+      { label: "SS abertas majoradas", qtd: data.maj.length },
+      { label: "Majorações no total", qtd: majTotal },
+      { label: "SS fora do prazo", qtd: data.perda.length }
+    ], semPct: true });
   }
   if (kind === "completo" || kind === "majoracao") {
-    linhaEsq = expTabela(res, linhaEsq, 1, "Majoração por EL", ["EL", "SS", "% do total"], grupos.majEL) + 1;
-    linhaEsq = expTabela(res, linhaEsq, 1, "Majoração por tipo", ["Tipo", "SS", "% do total"], grupos.majTipo) + 1;
-    linhaEsq = expTabela(res, linhaEsq, 1, "Majoração por localidade", ["Localidade", "SS", "% do total"], grupos.majLoc) + 1;
-    linhaEsq = expTabela(res, linhaEsq, 1, "Majoração por faixa", ["Faixa de majoração", "SS", "% do total"], grupos.majFaixa) + 1;
+    tabelasRes.push({ titulo: "Majoração por EL", cab: ["EL", "SS", "% do total"], rows: grupos.majEL });
+    tabelasRes.push({ titulo: "Majoração por tipo", cab: ["Tipo", "SS", "% do total"], rows: grupos.majTipo });
+    tabelasRes.push({ titulo: "Majoração por localidade", cab: ["Localidade", "SS", "% do total"], rows: grupos.majLoc });
+    tabelasRes.push({ titulo: "Majoração por faixa", cab: ["Faixa de majoração", "SS", "% do total"], rows: grupos.majFaixa });
   }
   if (kind === "completo" || kind === "perda") {
-    linhaDir = expTabela(res, linhaDir, 5, "Perda por EL", ["EL", "SS", "% do total"], grupos.perdaEL) + 1;
-    linhaDir = expTabela(res, linhaDir, 5, "Perda por tipo", ["Tipo", "SS", "% do total"], grupos.perdaTipo) + 1;
-    linhaDir = expTabela(res, linhaDir, 5, "Perda por equipe", ["Equipe", "SS", "% do total"], grupos.perdaEq) + 1;
-    linhaDir = expTabela(res, linhaDir, 5, "Perda por localidade", ["Localidade", "SS", "% do total"], grupos.perdaLoc) + 1;
-    linhaDir = expTabela(res, linhaDir, 5, "Perda por faixa de atraso", ["Faixa de atraso", "SS", "% do total"], grupos.perdaFaixa) + 1;
+    tabelasRes.push({ titulo: "Perda por EL", cab: ["EL", "SS", "% do total"], rows: grupos.perdaEL });
+    tabelasRes.push({ titulo: "Perda por tipo", cab: ["Tipo", "SS", "% do total"], rows: grupos.perdaTipo });
+    tabelasRes.push({ titulo: "Perda por equipe", cab: ["Equipe", "SS", "% do total"], rows: grupos.perdaEq });
+    tabelasRes.push({ titulo: "Perda por localidade", cab: ["Localidade", "SS", "% do total"], rows: grupos.perdaLoc });
+    tabelasRes.push({ titulo: "Perda por faixa de atraso", cab: ["Faixa de atraso", "SS", "% do total"], rows: grupos.perdaFaixa });
   }
-  res.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+  var colunasRes = [1, 5, 9], linhasRes = [4, 4, 4];
+  tabelasRes.forEach(function (tb) {
+    var menor = 0;
+    for (var i = 1; i < 3; i++) if (linhasRes[i] < linhasRes[menor]) menor = i;
+    linhasRes[menor] = expTabela(res, linhasRes[menor], colunasRes[menor], tb.titulo, tb.cab, tb.rows, tb.semPct) + 1;
+  });
+  res.pageSetup = { orientation: "landscape", paperSize: 8, fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
 
   /* ---------- Detalhes ---------- */
   if (kind === "completo" || kind === "majoracao") {
@@ -3713,11 +3800,11 @@ function renderCalendario(now) {
     '<button type="button" class="back-btn" data-cal-nav="12" aria-label="Próximo ano">' + (ano + 1) + " »</button>" +
     '<button type="button" class="back-btn" data-cal-hoje>Hoje</button></div>';
 
-  html += '<div class="cal-grade" role="grid" aria-label="Calendário de ' + MESES_NOME[mes] + " de " + ano + '">';
+  var gradeHtml = '<div class="cal-grade" role="grid" aria-label="Calendário de ' + MESES_NOME[mes] + " de " + ano + '">';
   ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"].forEach(function (d) {
-    html += '<div class="cal-cab">' + d + "</div>";
+    gradeHtml += '<div class="cal-cab">' + d + "</div>";
   });
-  for (var v = 0; v < inicioGrade; v++) html += '<div class="cal-dia vazio"></div>';
+  for (var v = 0; v < inicioGrade; v++) gradeHtml += '<div class="cal-dia vazio"></div>';
   for (var dia = 1; dia <= diasNoMes; dia++) {
     var iso = dataISO(ano, mes, dia);
     var dt = new Date(ano, mes, dia);
@@ -3727,7 +3814,7 @@ function renderCalendario(now) {
     var nomes = Object.keys(pessoas);
     var ehHoje = iso === dataISO(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
     var fimSemana = dt.getDay() === 0 || dt.getDay() === 6;
-    html += '<button type="button" class="cal-dia' + (ehHoje ? " hoje" : "") +
+    gradeHtml += '<button type="button" class="cal-dia' + (ehHoje ? " hoje" : "") +
       (fimSemana ? " fds" : "") + (iso === calDiaSel ? " sel" : "") +
       (linhas.length ? " com-leitura" : "") + '" data-cal-dia="' + iso + '"' +
       ' aria-label="' + dia + " de " + MESES_NOME[mes] + ", " + DIAS_SEMANA[dt.getDay()] +
@@ -3741,9 +3828,9 @@ function renderCalendario(now) {
       }).join("") +
       "</button>";
   }
-  html += "</div>";
+  gradeHtml += "</div>";
   if (!totalLeiturasMes) {
-    html += '<p class="tab-note">Nenhuma leitura lançada em ' + MESES_NOME[mes] + " de " + ano + ".</p>";
+    gradeHtml += '<p class="tab-note">Nenhuma leitura lançada em ' + MESES_NOME[mes] + " de " + ano + ".</p>";
   }
 
   /* detalhe do dia selecionado */
@@ -3763,24 +3850,36 @@ function renderCalendario(now) {
       porPessoa[l.leiturista].total += Number(l.matriculas) || 0;
       porPessoa[l.leiturista].linhas.push(l);
     });
-    html += '<p class="csub">Na leitura (fora da programação de produção):</p><ul class="sum-list">' +
+    html += '<p class="csub">Na leitura (fora da programação de produção):</p><div class="exec-cards">' +
       Object.keys(porPessoa).sort().map(function (nome) {
         var p = porPessoa[nome];
         var detalhe = p.linhas.map(function (l) {
           return esc(elDaLeitura(l)) + " · " + esc(l.nomeLocalidade ? soften(l.nomeLocalidade) : locLabel(l.localidade)) +
             " (" + esc(l.localidade) + ") setor " + esc(l.setor) +
-            " · roteiros " + esc(l.roteiros) +
-            (l.matriculas ? " · " + l.matriculas + " matrículas" : "");
+            " · roteiros " + esc(l.roteiros);
         }).join("<br>");
-        return '<li><span class="sn">' + esc(nome) + "</span>" +
-          '<span class="sv"><b>' + p.total + " matrículas</b><br>" + detalhe + "</span></li>";
-      }).join("") + "</ul>";
+        return '<div class="exec-card"><div class="ec-top"><span class="ec-ss">' + esc(nome) + "</span>" +
+          '<span class="ec-badge ok">' + p.total + " matrículas</span></div>" +
+          '<div class="ec-meta">' + detalhe + "</div></div>";
+      }).join("") + "</div>";
     var naLeitura = equipesNaLeitura(calDiaSel);
     var livres = equipesCadastro.filter(function (e) { return !naLeitura[e.codigo]; });
-    html += '<p class="csub" style="margin-top:.75rem">Disponíveis para produção neste dia: ' +
-      esc(livres.map(function (e) { return e.codigo; }).join(", ") || "nenhuma equipe do cadastro") + ".</p>";
+    var livresPorEL = {};
+    livres.forEach(function (e) {
+      var el = e.el || "Sem EL";
+      if (!livresPorEL[el]) livresPorEL[el] = [];
+      livresPorEL[el].push(String(e.nome || e.codigo).split(" ")[0]);
+    });
+    html += '<p class="csub" style="margin-top:.9rem"><strong>Disponíveis para produção neste dia</strong></p>' +
+      (Object.keys(livresPorEL).length
+        ? '<div class="exec-cards">' + Object.keys(livresPorEL).sort().map(function (el) {
+            return '<div class="exec-card"><div class="ec-tipo">' + esc(el) + "</div>" +
+              '<div class="ec-meta">' + esc(livresPorEL[el].sort().join(" · ")) + "</div></div>";
+          }).join("") + "</div>"
+        : '<p class="csub">Nenhuma equipe do cadastro disponível.</p>');
   }
   html += "</section>";
+  html += gradeHtml;
 
   /* subir cronograma */
   if (canManageUsers()) {
@@ -4447,9 +4546,25 @@ function renderRoteiros(now) {
   if (groups.length > 0) {
     var copyLabel = rotCopyState.until > now ? rotCopyState.label : "Copiar roteiro";
     html += '<div style="margin-top:1rem"><button type="button" class="copy-roteiro-btn" data-copy-roteiro aria-label="Copiar roteiro da localidade ' + esc(selLoc.label) + '">' + esc(copyLabel) + "</button></div>";
+    if (state.rotMode === "tipo" || state.rotMode === "bairro") {
+      var opcoes = state.rotMode === "tipo"
+        ? typeGroups.map(function (g) { return { valor: g.tipo, rotulo: g.tipo, qtd: g.items.length }; })
+        : bairroGroups.map(function (g) { return { valor: g.bairro, rotulo: g.bairro, qtd: g.items.length }; });
+      var selAtual = state.rotMode === "tipo" ? state.rotTipo : state.rotBairro;
+      html += '<p class="csub" style="margin-top:.9rem"><strong>Selecione ' +
+        (state.rotMode === "tipo" ? "o tipo de serviço" : "o bairro") + ":</strong></p>" +
+        '<div class="cal-els" role="group" aria-label="Selecionar ' +
+        (state.rotMode === "tipo" ? "tipo de serviço" : "bairro") + '">' +
+        '<button type="button" class="cal-el' + (!selAtual ? " ativa" : "") +
+        '" data-rot-filtro="">Todos</button>' +
+        opcoes.map(function (o) {
+          return '<button type="button" class="cal-el' + (selAtual === o.valor ? " ativa" : "") +
+            '" data-rot-filtro="' + esc(o.valor) + '">' + esc(o.rotulo) + " (" + o.qtd + ")</button>";
+        }).join("") + "</div>";
+    }
     if (state.rotMode === "tipo") {
       rotTipoTexts = {};
-      typeGroups.forEach(function (g) {
+      typeGroups.filter(function (g) { return !state.rotTipo || g.tipo === state.rotTipo; }).forEach(function (g) {
         var tkey = "tipo|" + g.tipo;
         rotTipoTexts[tkey] = buildRoteiroTextByType(selLoc.label, selEl.label, [g], now);
         var tl = rotTypeCopyState[tkey];
@@ -4462,7 +4577,7 @@ function renderRoteiros(now) {
       });
     } else if (state.rotMode === "bairro") {
       rotBairroTexts = {};
-      bairroGroups.forEach(function (g) {
+      bairroGroups.filter(function (g) { return !state.rotBairro || g.bairro === state.rotBairro; }).forEach(function (g) {
         var bkey = "bairro|" + g.key;
         rotBairroTexts[bkey] = buildRoteiroTextByBairro(selLoc.label, selEl.label, [g], now);
         var bl = rotBairroCopyState[bkey];
@@ -6390,10 +6505,60 @@ Array.prototype.forEach.call(document.querySelectorAll(".sheet-tab"), function (
     render();
   });
 });
+/* Seções recolhíveis: tocar no título abre/fecha (Configurações e Gráficos) */
+document.addEventListener("click", function (e) {
+  var h2 = e.target.closest ? e.target.closest(".config-section > h2, .chart-card > h2") : null;
+  if (h2 && h2.parentElement) h2.parentElement.classList.toggle("fechada");
+});
+Array.prototype.forEach.call(
+  document.querySelectorAll("#viewMainConfig .config-section"), function (sec, i) {
+    if (i > 0) sec.classList.add("fechada");
+  });
+/* Menu de três risquinhos (celular): Planilhas, Segurança, Configurações, Acessos */
+(function () {
+  var btn = $("menuBtn"), panel = $("menuPanel");
+  if (!btn || !panel) return;
+  var ids = ["mtPlanilhas", "mtSeguranca", "mtConfig", "mtAcessos"];
+  function montar() {
+    panel.innerHTML = "";
+    ids.forEach(function (id) {
+      var tab = $(id);
+      if (!tab || tab.hidden) return;
+      var item = document.createElement("button");
+      item.type = "button";
+      item.className = "menu-item" + (tab.classList.contains("active") ? " active" : "");
+      var svg = tab.querySelector("svg");
+      if (svg) item.appendChild(svg.cloneNode(true));
+      var rotulo = document.createElement("span");
+      rotulo.textContent = tab.getAttribute("title") || id;
+      item.appendChild(rotulo);
+      item.addEventListener("click", function () {
+        panel.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+        tab.click();
+      });
+      panel.appendChild(item);
+    });
+  }
+  btn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    if (panel.hidden) { montar(); panel.hidden = false; btn.setAttribute("aria-expanded", "true"); }
+    else { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); }
+  });
+  document.addEventListener("click", function (e) {
+    if (!panel.hidden && !panel.contains(e.target)) {
+      panel.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+    }
+  });
+})();
 $("cVencidas").addEventListener("click", function () { state.view = "quadro"; state.tab = "vencidas"; syncControls(); render(); });
 $("cHoje").addEventListener("click", function () { state.view = "quadro"; state.tab = "quadro"; state.filter = state.filter === "hoje" ? "todas" : "hoje"; state.page = 1; syncControls(); render(); });
 $("cPrazo").addEventListener("click", function () { state.view = "quadro"; state.tab = "quadro"; state.filter = state.filter === "prazo" ? "todas" : "prazo"; state.page = 1; syncControls(); render(); });
 $("cAbertas").addEventListener("click", function () { state.view = "quadro"; state.tab = "quadro"; state.filter = "todas"; state.page = 1; syncControls(); render(); });
+Array.prototype.forEach.call(document.querySelectorAll("[data-conc-exec]"), function (b) {
+  b.addEventListener("click", function () { state.concExec = b.getAttribute("data-conc-exec"); state.concPage = 1; render(); });
+});
 $("cConcluidas").addEventListener("click", function () { state.view = "concluidas"; state.concPeriod = "hoje"; state.concPage = 1; render(); });
 $("cTotal").addEventListener("click", function () { state.view = "quadro"; state.tab = "quadro"; state.filter = "todas"; state.search = ""; state.el = ""; state.loc = ""; state.bairro = ""; state.equipe = ""; state.tipo = ""; state.page = 1; syncControls(); render(); });
 $("pagerQuadroPrev").addEventListener("click", function () { if (state.page > 1) { state.page--; render(); } });
@@ -6471,6 +6636,12 @@ document.addEventListener("click", function (e) {
   if (rotBack) { if (state.rotLoc) state.rotLoc = null; else state.rotEl = null; window.scrollTo(0, 0); render(); return; }
   var rotModeBtn = e.target && e.target.closest ? e.target.closest("[data-rot-mode]") : null;
   if (rotModeBtn) { state.rotMode = rotModeBtn.getAttribute("data-rot-mode"); render(); return; }
+  var rotFiltroBtn = e.target && e.target.closest ? e.target.closest("[data-rot-filtro]") : null;
+  if (rotFiltroBtn) {
+    if (state.rotMode === "tipo") state.rotTipo = rotFiltroBtn.getAttribute("data-rot-filtro");
+    else state.rotBairro = rotFiltroBtn.getAttribute("data-rot-filtro");
+    render(); return;
+  }
   var printBtn = e.target && e.target.closest ? e.target.closest("[data-print-roteiro]") : null;
   if (printBtn) { window.print(); return; }
   var expBtn = e.target && e.target.closest ? e.target.closest("[data-export]") : null;
@@ -6528,7 +6699,13 @@ updateLiveStatus();
 renderMonitor();
 loadLiveData(false);
 setInterval(function () { if (!swipeActive) render(); }, 1000);
-setInterval(function () { loadLiveData(false); }, 5 * 60 * 1000);
+/* Atualização automática a cada 10 minutos, pausada com a aba escondida
+   (economia do limite diário do Apps Script). Ao voltar para a aba,
+   atualiza na hora se a última leitura tiver mais de 10 minutos. */
+setInterval(function () { if (!document.hidden) loadLiveData(false); }, 10 * 60 * 1000);
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden && (!lastLoadAt || Date.now() - lastLoadAt > 10 * 60 * 1000)) loadLiveData(false);
+});
 window.addEventListener("online", function () { loadLiveData(false); });
 })();
 </script>
