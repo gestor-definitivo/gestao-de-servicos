@@ -6002,12 +6002,27 @@ function doUploadApply() {
     return;
   }
   if (uploadModoAtual() === "completa") {
+    /* Trava de segurança (14/12/2026): arquivo filtrado aplicado como
+       completa concluiu 204 SS abertas de uma vez. Se muitas SS
+       abertas sumiriam, exige digitar CONCLUIR para confirmar. */
+    var noArquivo = {};
+    uploadLinhas.forEach(function (l) { if (l && l.ss) noArquivo[String(l.ss)] = true; });
+    var sumiriam = SERVICES.filter(function (s) { return !s.done && !noArquivo[s.os]; }).length;
+    var risco = sumiriam > 50;
     showConfirm({
-      title: "Aplicar a planilha?",
-      text: "Os dados serão trocados pela planilha nova, conforme a prévia: SS novas entram, as que somem são concluídas e as que voltam são reabertas. As SS em revisão (tipo sem prazo confirmado) ficam abertas, sem concluir.",
-      detail: uploadLinhas.length + " SS na planilha nova.",
+      title: risco ? "⚠ Atenção: muitas SS seriam concluídas" : "Aplicar a planilha?",
+      text: risco
+        ? "Esta planilha concluiria " + sumiriam + " SS abertas de uma vez, porque elas não estão no arquivo. Isso acontece quando o arquivo vem filtrado ou incompleto. Se não foi isso que você quis, cancele e confira o arquivo. Para aplicar mesmo assim, digite CONCLUIR abaixo."
+        : "Os dados serão trocados pela planilha nova, conforme a prévia: SS novas entram, as que somem são concluídas e as que voltam são reabertas. As SS em revisão (tipo sem prazo confirmado) ficam abertas, sem concluir.",
+      detail: uploadLinhas.length + " SS na planilha nova · " + sumiriam + " SS abertas sumiriam e seriam concluídas.",
       confirmLabel: "Aplicar planilha",
+      inputLabel: risco ? "Digite CONCLUIR para confirmar" : null,
+      inputPlaceholder: risco ? "CONCLUIR" : "",
       onYes: function () {
+        if (risco && String($("confirmInput").value || "").trim().toUpperCase() !== "CONCLUIR") {
+          if (st) { st.textContent = "Aplicação cancelada pela trava de segurança: faltou digitar CONCLUIR. Nada foi alterado."; st.className = "cfg-status err"; }
+          return;
+        }
         if (btn) btn.disabled = true;
         if (st) { st.textContent = "Aplicando a planilha…"; st.className = "cfg-status"; }
         api("aplicarEstratificada", { linhas: uploadLinhas, confirmar: true }).then(function (res) {
