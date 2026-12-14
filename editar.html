@@ -271,9 +271,13 @@
   .sum-list .sv { color: var(--dim); }
   .sum-list .sv b { font-weight: 600; }
   .hbars { margin-top: .75rem; display: grid; gap: .55rem; }
-  .hbar-row { display: grid; grid-template-columns: minmax(0, 9.5rem) 1fr; gap: .6rem; align-items: center; }
+  .graf-legenda { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .6rem; font-size: .82rem; color: var(--dim); }
+  .graf-legenda .sw { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .35rem; vertical-align: -1px; }
+  .hbar-row .hv { font-size: .82rem; color: var(--dim); white-space: nowrap; }
+  .hbar-row .hv b { color: var(--text); }
+  .hbar-row { display: grid; grid-template-columns: minmax(0, 13rem) 1fr auto; gap: .7rem; align-items: center; }
   .hbar-row .hl { font-size: .78rem; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
-  .hbar { display: flex; height: 1.05rem; border-radius: 4px; overflow: hidden; background: var(--surface-alt); }
+  .hbar { display: flex; height: .85rem; border-radius: 999px; overflow: hidden; background: var(--surface-alt); }
   .hbar > span { display: block; height: 100%; }
   /* Majoração de prazos */
   .maj-stats { margin-top: .75rem; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; font-size: .875rem; }
@@ -3164,6 +3168,28 @@ document.addEventListener("click", function (e) {
   }
 });
 
+function nomeTipoLimpo(t) {
+  var m = String(t || "").match(/^(\d+)\s*-\s*(.+)$/);
+  if (m && typeof SCI_TIPO !== "undefined" && SCI_TIPO[m[1]]) return SCI_TIPO[m[1]];
+  if (m) return m[2].charAt(0) + m[2].slice(1).toLowerCase();
+  return String(t || "");
+}
+function grafLegendaHTML() {
+  return '<div class="graf-legenda">' +
+    [["Vencidas", CHART_COLORS.vencidas], ["Vencem hoje", CHART_COLORS.hoje],
+     ["No prazo", CHART_COLORS.prazo], ["Concluídas", CHART_COLORS.concluidas]].map(function (i) {
+      return '<span><span class="sw" style="background:' + i[1] + '"></span>' + i[0] + "</span>";
+    }).join("") + "</div>";
+}
+function barraGrupoHTML(g, maxTotal, rotulo) {
+  function seg(v, color) {
+    return v > 0 ? '<span style="width:' + (v / maxTotal * 100) + "%;background:" + color + '"></span>' : "";
+  }
+  return '<div class="hbar-row"><span class="hl">' + esc(rotulo) + '</span><span class="hbar">' +
+    seg(g.vencidas, CHART_COLORS.vencidas) + seg(g.hoje, CHART_COLORS.hoje) +
+    seg(g.prazo, CHART_COLORS.prazo) + seg(g.concluidas, CHART_COLORS.concluidas) +
+    '</span><span class="hv"><b>' + g.total + "</b> SS · " + g.vencidas + " venc.</span></div>";
+}
 function renderCharts(now) {
   var list = filteredBase();
   var c = countsFrom(list, now);
@@ -3203,27 +3229,25 @@ function renderCharts(now) {
   var elGroups = groupSummary(now, function (s) { return s.el || "__sem"; }, function (s) { return s.el ? "EL " + s.el : "Sem EL"; }, list);
   elGroups.sort(function (a, b) { return a.key === "__sem" ? 1 : b.key === "__sem" ? -1 : a.label.localeCompare(b.label, "pt-BR"); });
   var ariaEl = "Gráfico de barras por EL: " + elGroups.map(function (g) { return g.label + " com " + g.vencidas + " vencidas, " + g.hoje + " vencem hoje, " + g.prazo + " no prazo e " + g.concluidas + " concluídas"; }).join("; ");
+  var elVisiveis = elGroups.filter(function (g) { return g.total > 0; });
+  var elMax = elVisiveis.reduce(function (a, g) { return Math.max(a, g.total); }, 1);
   html += '<section class="chart-card" aria-label="Gráfico por EL"><h2>Por EL (escritório local)</h2>' +
-    '<p class="csub">Cada barra é um EL, dividida pela situação das SS.</p>' +
-    (elGroups.length === 0 ? '<p class="csub" style="margin-top:.75rem">Nenhum EL identificado nas SS do quadro.</p>'
-      : '<div role="img" aria-label="' + esc(ariaEl) + '">' + elBarsSVG(elGroups) + "</div>" +
-        '<ul class="sum-list">' + elGroups.map(function (g) {
-          return '<li><span class="sn">' + esc(g.label) + "</span>" + sumLineHTML(g) + "</li>";
-        }).join("") + "</ul>") + "</section>";
+    '<p class="csub">Cada barra é um EL, no tamanho da quantidade de SS, dividida pela situação.</p>' +
+    (elVisiveis.length === 0 ? '<p class="csub" style="margin-top:.75rem">Nenhum EL identificado nas SS do quadro.</p>'
+      : '<div class="hbars" role="img" aria-label="' + esc(ariaEl) + '">' +
+        elVisiveis.map(function (g) { return barraGrupoHTML(g, elMax, g.label); }).join("") + "</div>" +
+        grafLegendaHTML()) + "</section>";
   var typeGroups = groupSummary(now, function (s) { return s.tipo; }, function (s) { return s.tipo; }, list);
   typeGroups.sort(function (a, b) { return b.total - a.total || a.label.localeCompare(b.label, "pt-BR"); });
   var ariaType = "Gráfico de barras por tipo de serviço: " + typeGroups.map(function (g) { return g.label + " com " + g.total + " SS, " + g.vencidas + " vencidas, " + g.hoje + " vencem hoje, " + g.prazo + " no prazo e " + g.concluidas + " concluídas"; }).join("; ");
+  var tipoVisiveis = typeGroups.filter(function (g) { return g.total > 0; });
+  var tipoMax = tipoVisiveis.reduce(function (a, g) { return Math.max(a, g.total); }, 1);
   html += '<section class="chart-card" aria-label="Gráfico por tipo de serviço"><h2>Por tipo de serviço</h2>' +
-    '<p class="csub">Tipos com mais SS primeiro, cada barra dividida pela situação.</p>' +
-    (typeGroups.length === 0 ? '<p class="csub" style="margin-top:.75rem">Nenhum tipo de serviço no quadro.</p>'
-      : '<div class="hbars" role="img" aria-label="' + esc(ariaType) + '">' + typeGroups.map(function (g) {
-          function seg(v, color) { return v > 0 ? '<span style="width:' + (v / g.total * 100) + "%;background:" + color + '"></span>' : ""; }
-          return '<div class="hbar-row"><span class="hl">' + esc(g.label) + " (" + g.total + ')</span><span class="hbar">' +
-            seg(g.vencidas, CHART_COLORS.vencidas) + seg(g.hoje, CHART_COLORS.hoje) + seg(g.prazo, CHART_COLORS.prazo) + seg(g.concluidas, CHART_COLORS.concluidas) + "</span></div>";
-        }).join("") + "</div>" +
-        '<ul class="sum-list">' + typeGroups.map(function (g) {
-          return '<li><span class="sn">' + esc(g.label) + ' <span style="font-weight:400;color:var(--dim)">(' + g.total + ")</span></span>" + sumLineHTML(g) + "</li>";
-        }).join("") + "</ul>") + "</section>";
+    '<p class="csub">Tipos com mais SS primeiro; a barra é proporcional à quantidade e dividida pela situação.</p>' +
+    (tipoVisiveis.length === 0 ? '<p class="csub" style="margin-top:.75rem">Nenhum tipo de serviço no quadro.</p>'
+      : '<div class="hbars" role="img" aria-label="' + esc(ariaType) + '">' +
+        tipoVisiveis.map(function (g) { return barraGrupoHTML(g, tipoMax, nomeTipoLimpo(g.label)); }).join("") +
+        "</div>" + grafLegendaHTML()) + "</section>";
   var majList = list.filter(function (s) { return !s.done; }).map(function (s) {
     return { s: s, vezes: majoracaoCount(s, now), dl: deadlineFor(s).getTime() };
   }).filter(function (m) { return m.vezes >= 1; }).sort(function (a, b) { return b.vezes - a.vezes || a.dl - b.dl; });
