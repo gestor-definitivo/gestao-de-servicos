@@ -199,6 +199,7 @@
   .sheet-tab.active { background: var(--bg); color: var(--accent); border: 1px solid var(--border); border-bottom: none; border-top: 3px solid var(--accent); box-shadow: 0 -2px 8px rgba(0,0,0,.06); margin-bottom: -1px; }
   .sheet-tab .st-badge { display: none; flex-shrink: 0; white-space: nowrap; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--dim); padding: .1rem .5rem; font-size: .72rem; font-weight: 700; }
   .sheet-tab .st-badge.danger { background: var(--surface); border-color: var(--border); color: var(--danger); }
+  .sheet-tab .st-badge[hidden] { display: none !important; }
   /* Celular: 9 abas só com símbolo; o número vira selinho no canto do ícone,
      sem apertar nem sobrepor (antes o selo ficava ao lado e espremia tudo). */
   body:not(.layout-notebook) .sheet-tabs .st-row { gap: 0; padding: .3rem .15rem 0; }
@@ -220,6 +221,8 @@
   body:not(.layout-notebook) #mtAcessos,
   body:not(.layout-notebook) #mtSobre { display: none; }
   .menu-btn { display: none; }
+  body:not(.layout-notebook) .brand, body:not(.layout-notebook) .view-head { padding-right: 3.4rem; }
+  body:not(.layout-notebook) .brand { flex-wrap: wrap; }
   body:not(.layout-notebook) .menu-btn {
     display: inline-flex; align-items: center; justify-content: center;
     position: fixed; top: .6rem; right: .6rem; z-index: 45;
@@ -477,13 +480,14 @@
     #viewMainGraficos > .tab-note,
     #viewMainGraficos > .empty { grid-column: 1 / -1; }
     #viewMainGraficos > .chart-card { margin-top: 0; height: 100%; }
-    #viewMainGraficos > section.chart-card:nth-of-type(4) { grid-column: 1 / -1; }
-    #viewMainGraficos > section.chart-card:nth-of-type(5) { grid-column: 1 / -1; }
-    #viewMainGraficos > section.chart-card:nth-of-type(5) .maj-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
-    #viewMainGraficos > section.chart-card:nth-of-type(5) .maj-list li:first-child { border-top: 1px solid var(--border); padding-top: .45rem; margin-top: .45rem; }
-    #viewMainGraficos > section.chart-card:nth-of-type(4) .hbars { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem 2rem; }
-    #viewMainGraficos > section.chart-card:nth-of-type(4) .sum-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
-    #viewMainGraficos > section.chart-card:nth-of-type(4) .sum-list li:first-child { border-top: 1px solid var(--border); padding-top: .45rem; margin-top: .45rem; }
+    #viewMainGraficos > section.chart-card:nth-of-type(2) { grid-column: 1 / -1; }
+    #viewMainGraficos > section.chart-card:nth-of-type(6) { grid-column: 1 / -1; }
+    #viewMainGraficos > section.chart-card:nth-of-type(7) { grid-column: 1 / -1; }
+    #viewMainGraficos > section.chart-card:nth-of-type(6) .maj-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
+    #viewMainGraficos > section.chart-card:nth-of-type(6) .maj-list li:first-child { border-top: 1px solid var(--border); padding-top: .45rem; margin-top: .45rem; }
+    #viewMainGraficos > section.chart-card:nth-of-type(6) .hbars { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem 2rem; }
+    #viewMainGraficos > section.chart-card:nth-of-type(7) .sum-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
+    #viewMainGraficos > section.chart-card:nth-of-type(7) .sum-list li:first-child { border-top: 1px solid var(--border); padding-top: .45rem; margin-top: .45rem; }
   }
   @media (min-width: 1280px) {
     main { max-width: none; padding: 0 2rem 7.5rem; }
@@ -528,9 +532,9 @@
   body.layout-celular #viewMainGraficos { display: block; }
   body.layout-celular #viewMainGraficos[hidden] { display: none !important; }
   body.layout-celular #viewMainGraficos > .chart-card { margin-top: 1rem; height: auto; }
-  body.layout-celular #viewMainGraficos > section.chart-card:nth-of-type(4) .hbars { grid-template-columns: minmax(0, 1fr); }
-  body.layout-celular #viewMainGraficos > section.chart-card:nth-of-type(4) .sum-list { display: block; }
-  body.layout-celular #viewMainGraficos > section.chart-card:nth-of-type(5) .maj-list { display: block; }
+  body.layout-celular #viewMainGraficos > section.chart-card:nth-of-type(6) .hbars { grid-template-columns: minmax(0, 1fr); }
+  body.layout-celular #viewMainGraficos > section.chart-card:nth-of-type(7) .sum-list { display: block; }
+  body.layout-celular #viewMainGraficos > section.chart-card:nth-of-type(6) .maj-list { display: block; }
   body.layout-celular .chart-tiles { grid-template-columns: 1fr 1fr; }
   body.layout-celular .legend-grid { grid-template-columns: 1fr 1fr; }
   /* --- Modo Notebook forçado manualmente (vale em qualquer tela) --- */
@@ -555,13 +559,14 @@
   body.layout-notebook #viewMainGraficos > .tab-note,
   body.layout-notebook #viewMainGraficos > .empty { grid-column: 1 / -1; }
   body.layout-notebook #viewMainGraficos > .chart-card { margin-top: 0; height: 100%; }
-  body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(4) { grid-column: 1 / -1; }
-  body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(5) { grid-column: 1 / -1; }
+  body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(2) { grid-column: 1 / -1; }
+  body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(6) { grid-column: 1 / -1; }
+  body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(7) { grid-column: 1 / -1; }
   body.layout-notebook .chart-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   body.layout-notebook .legend-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   @media (min-width: 1280px) {
-    body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(4) .hbars { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem 2rem; }
-    body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(4) .sum-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
+    body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(6) .hbars { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem 2rem; }
+    body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(7) .sum-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
   }
   @media (min-width: 1600px) {
     body.layout-notebook main { max-width: none; }
@@ -575,7 +580,7 @@
     body.layout-notebook .el-list,
     body.layout-notebook .types,
     body.layout-notebook .rot-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-    body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(4) .hbars { grid-template-columns: minmax(0, 1fr); }
+    body.layout-notebook #viewMainGraficos > section.chart-card:nth-of-type(6) .hbars { grid-template-columns: minmax(0, 1fr); }
   }
   /* Editor de prazos (Configurações) */
   .pz-row { display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem 5.5rem; gap: .5rem; align-items: center; padding: .45rem 0; border-top: 1px solid var(--border); }
@@ -874,7 +879,7 @@
     <div class="offline-banner" id="offlineBanner" role="status" hidden></div>
     <div class="snapshot" role="note">
       <strong>Gestor Definitivo — dados do banco, pelo Apps Script.</strong>
-      Os serviços, prazos e regras vêm do servidor ao abrir, pelo botão <strong>Atualizar</strong> e automaticamente a cada 5 minutos. Os cronômetros seguem contando a partir da tramitação de cada serviço.
+      Os serviços, prazos e regras vêm do servidor ao abrir, pelo botão <strong>Atualizar</strong> e automaticamente a cada 10 minutos. Os cronômetros seguem contando a partir da tramitação de cada serviço.
       <span id="liveStatus" role="status" style="display:block;margin-top:.35rem">Carregando os dados…</span>
     </div>
   </header>
@@ -2898,7 +2903,8 @@ function renderConcluidas(now) {
     b.setAttribute("aria-pressed", state.concExec === v ? "true" : "false");
   });
   $("concSub").textContent = list.length + (list.length === 1 ? " serviço concluído" : " serviços concluídos") +
-    (state.concPeriod === "hoje" ? " hoje" : state.concPeriod === "7d" ? " nos últimos 7 dias" : state.concPeriod === "30d" ? " nos últimos 30 dias" : " no total") + ".";
+    (state.concPeriod === "hoje" ? " hoje" : state.concPeriod === "7d" ? " nos últimos 7 dias" : state.concPeriod === "30d" ? " nos últimos 30 dias" : " no total") +
+    (state.concExec === "executadas" ? " (só executadas)" : state.concExec === "nao" ? " (só não executadas)" : "") + ".";
   $("emptyConcluidas").hidden = list.length > 0;
   $("concActions").hidden = !(canEdit() && list.length > 0);
   concCurrentList = list;
@@ -3120,7 +3126,7 @@ function execucaoPeriodoHTML(list, now) {
   html += listaGrupos("Por tipo de serviço", agrupar(
     function (s) { return s.tipo; },
     function (s) { return s.tipo; }));
-  html += '<details class="exec-detalhe"><summary>SS executadas — abertura, execução e majoração (' +
+  html += '<details class="exec-detalhe"' + (execDetalheAberto ? " open" : "") + '><summary>SS executadas — abertura, execução e majoração (' +
     exec.length + ')</summary><div class="exec-cards">' +
     exec.slice(0, 100).map(function (e) {
       var s = e.s;
@@ -6546,10 +6552,23 @@ Array.prototype.forEach.call(document.querySelectorAll(".sheet-tab"), function (
   });
 });
 /* Seções recolhíveis: tocar no título abre/fecha (Configurações e Gráficos) */
+var secoesFechadas = {};
+var execDetalheAberto = false;
 document.addEventListener("click", function (e) {
-  var h2 = e.target.closest ? e.target.closest(".config-section > h2, .chart-card > h2") : null;
-  if (h2 && h2.parentElement) h2.parentElement.classList.toggle("fechada");
+  var sum = e.target.closest ? e.target.closest("details.exec-detalhe > summary") : null;
+  if (sum) execDetalheAberto = !sum.parentElement.open;
+  var h2 = e.target.closest ? e.target.closest("#viewMainConfig .config-section > h2, #viewMainGraficos .chart-card > h2") : null;
+  if (!h2 || !h2.parentElement) return;
+  var chave = h2.textContent.trim();
+  var fechada = h2.parentElement.classList.toggle("fechada");
+  if (fechada) secoesFechadas[chave] = true; else delete secoesFechadas[chave];
 });
+function reaplicarSecoesFechadas() {
+  Array.prototype.forEach.call(
+    document.querySelectorAll("#viewMainGraficos .chart-card > h2"), function (h2) {
+      if (secoesFechadas[h2.textContent.trim()]) h2.parentElement.classList.add("fechada");
+    });
+}
 Array.prototype.forEach.call(
   document.querySelectorAll("#viewMainConfig .config-section"), function (sec, i) {
     if (i > 0) sec.classList.add("fechada");
@@ -6669,9 +6688,9 @@ document.addEventListener("click", function (e) {
   var cc = e.target && e.target.closest ? e.target.closest("[data-close-closeday]") : null;
   if (cc) { closeCloseDay(); return; }
   var rotEl = e.target && e.target.closest ? e.target.closest("[data-rot-el]") : null;
-  if (rotEl) { state.rotEl = rotEl.getAttribute("data-rot-el"); state.rotLoc = null; window.scrollTo(0, 0); render(); return; }
+  if (rotEl) { state.rotEl = rotEl.getAttribute("data-rot-el"); state.rotLoc = null; state.rotBairro = ""; state.rotTipo = ""; window.scrollTo(0, 0); render(); return; }
   var rotLoc = e.target && e.target.closest ? e.target.closest("[data-rot-loc]") : null;
-  if (rotLoc) { state.rotLoc = rotLoc.getAttribute("data-rot-loc"); window.scrollTo(0, 0); render(); return; }
+  if (rotLoc) { state.rotLoc = rotLoc.getAttribute("data-rot-loc"); state.rotBairro = ""; state.rotTipo = ""; window.scrollTo(0, 0); render(); return; }
   var rotBack = e.target && e.target.closest ? e.target.closest("[data-rot-back]") : null;
   if (rotBack) { if (state.rotLoc) state.rotLoc = null; else state.rotEl = null; window.scrollTo(0, 0); render(); return; }
   var rotModeBtn = e.target && e.target.closest ? e.target.closest("[data-rot-mode]") : null;
@@ -6738,7 +6757,16 @@ render();
 updateLiveStatus();
 renderMonitor();
 loadLiveData(false);
-setInterval(function () { if (!swipeActive) render(); }, 1000);
+setInterval(function () {
+  if (swipeActive) return;
+  if (state.view === "calendario") {
+    var arq = $("leituraArquivo");
+    var foco = document.activeElement;
+    if ((arq && arq.files && arq.files.length) ||
+        (foco && foco.closest && foco.closest("#viewMainCalendario"))) return;
+  }
+  render(); reaplicarSecoesFechadas();
+}, 1000);
 /* Atualização automática a cada 10 minutos, pausada com a aba escondida
    (economia do limite diário do Apps Script). Ao voltar para a aba,
    atualiza na hora se a última leitura tiver mais de 10 minutos. */
