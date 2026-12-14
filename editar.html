@@ -5842,7 +5842,7 @@ function executadosPreviewHTML(parsed) {
   var html = previewListHTML("SS abertas — serão concluídas", concluir, fmtLinha,
     "Estão abertas no painel e vieram na planilha de executados.");
   html += previewListHTML("SS que já estavam concluídas", ja, fmtLinha,
-    "Nada muda nelas.");
+    "O horário de conclusão delas passa a ser o Encerramento do arquivo.");
   html += previewListHTML("SS que não estão no painel", novas, fmtLinha,
     "Entram já concluídas, se tiverem tipo e localidade do Lote IV; as demais são recusadas.");
   var naoExec = parsed.linhas.filter(function (l) { return l.naoExecutada; }).length;
