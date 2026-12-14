@@ -279,6 +279,10 @@
   .prog-btn:active { background: var(--surface-alt); }
   .cal-falta { margin-top: 1rem; padding: .7rem .9rem; border-radius: var(--radius); background: #fdf3e3; border: 1.5px solid #d97706; color: #7c4a03; font-weight: 600; }
   .cal-ok { margin-top: 1rem; padding: .7rem .9rem; border-radius: var(--radius); background: #e6f4ec; border: 1.5px solid #1e7a46; color: #14532d; font-weight: 600; }
+  .chave-planilha { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .chave-op { display: inline-flex; align-items: center; gap: .45rem; border: 1.5px solid var(--border); border-radius: 999px; padding: .5rem 1rem; cursor: pointer; font-weight: 600; background: var(--surface); }
+  .chave-op:has(input:checked) { background: #0d9488; border-color: #0d9488; color: #fff; }
+  .chave-op input { accent-color: #0d9488; width: 1.1rem; height: 1.1rem; }
   .cal-els { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: 1rem; }
   .cal-el { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: .35rem .8rem; font-family: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
   .cal-el.ativa { background: #0d9488; border-color: #0d9488; color: #fff; }
@@ -1142,12 +1146,34 @@
       <p class="cfg-status" id="cutRulesStatus" role="status"></p>
     </section>
 
+    <section aria-label="Sessão" class="config-section">
+      <h2>Sessão</h2>
+      <p class="config-desc" id="sessionDesc">Você está logado neste aparelho. Ao fechar a aba, a sessão termina.</p>
+      <div class="cfg-actions">
+        <button type="button" class="cfg-secondary danger" id="logoutBtn2">Sair do painel</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="viewMainPlanilhas" hidden>
+    <header class="view-head"><h1>Planilhas</h1>
+    <p class="vsub">Suba a planilha de pendentes ou a de executados do SCI, confira a prévia e aplique.</p></header>
     <section aria-label="Enviar planilha" class="config-section" id="uploadSection" hidden>
-      <h2>Enviar planilha</h2>
-      <p class="config-desc">Envie a planilha de pendências do SCI no formato enviado pela empresa (.xls, .xlsx, .csv, .txt ou .tsv — o arquivo do SCI tem duas abas e o site lê a aba certa sozinho). Também dá para colar o texto copiado da planilha. Só entram SS do Lote IV; os tipos de serviço do SCI já vêm com o prazo certo, e os tipos sem prazo confirmado ficam de fora e aparecem na prévia para você dizer o prazo.</p>
+      <h2>Planilhas do SCI</h2>
+      <p class="config-desc">Aqui você sobe as planilhas do SCI: a de <strong>pendentes</strong> (com a data da última tramitação) e a de <strong>executados</strong>. O sistema tenta reconhecer sozinho qual planilha você subiu e mostra na chave abaixo — se ele errar, é só trocar a chave e gerar a prévia de novo. Formatos: .xls, .xlsx, .csv, .txt ou .tsv, ou colar o texto copiado. Só entram SS do Lote IV.</p>
       <div class="cfg-form">
         <div>
-          <span class="cfg-label">O que fazer com a planilha?</span>
+          <span class="cfg-label">Qual planilha você está subindo?</span>
+          <div class="chave-planilha" role="radiogroup" aria-label="Tipo de planilha">
+            <label class="chave-op"><input type="radio" name="uploadTipoPlanilha" value="pendentes" checked /> <span>Serviços pendentes</span></label>
+            <label class="chave-op"><input type="radio" name="uploadTipoPlanilha" value="executados" /> <span>Serviços executados</span></label>
+          </div>
+          <p class="hint" id="uploadDetectNote" style="margin:.4rem 0 0" hidden></p>
+        </div>
+      </div>
+      <div class="cfg-form">
+        <div id="uploadModoWrap">
+          <span class="cfg-label">O que fazer com a planilha de pendentes?</span>
           <label class="radio-line"><input type="radio" name="uploadModo" id="uploadModoCompleta" value="completa" checked /> <span><strong>Planilha completa do SCI</strong> — atualiza tudo: entram as SS novas, as que somem são concluídas e as que voltam reabrem. Use com o arquivo completo de pendências.</span></label>
           <label class="radio-line" id="uploadModoParcialWrap"><input type="radio" name="uploadModo" id="uploadModoParcial" value="parcial" /> <span><strong>Planilha parcial</strong> — só importa e atualiza as SS que estão no arquivo, sem concluir as que não estão nele. Use com uma lista de poucas SS.</span></label>
           <p class="hint" id="uploadModoNote" style="margin:.4rem 0 0" hidden>Só o Titular pode aplicar a planilha completa. No seu nível, use a planilha parcial.</p>
@@ -1171,13 +1197,6 @@
       </div>
     </section>
 
-    <section aria-label="Sessão" class="config-section">
-      <h2>Sessão</h2>
-      <p class="config-desc" id="sessionDesc">Você está logado neste aparelho. Ao fechar a aba, a sessão termina.</p>
-      <div class="cfg-actions">
-        <button type="button" class="cfg-secondary danger" id="logoutBtn2">Sair do painel</button>
-      </div>
-    </section>
   </div>
 
   <div id="viewMainAcessos" hidden></div>
@@ -1213,6 +1232,10 @@
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
       <span>Calendário</span>
       <span class="st-badge countdown" id="mtCalendarioBadge" hidden></span>
+    </button>
+    <button type="button" class="sheet-tab" id="mtPlanilhas" title="Planilhas" data-mainview="planilhas" aria-label="Aba Planilhas — subir planilha de pendentes ou de executados" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+      <span>Planilhas</span>
     </button>
     <button type="button" class="sheet-tab" id="mtSeguranca" title="Segurança" data-mainview="seguranca" aria-label="Aba Segurança — usuários do sistema" aria-pressed="false" hidden>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -1331,7 +1354,7 @@
         <label for="cdInput">SS da planilha nova (cole a lista)</label>
         <textarea class="cd-textarea" id="cdInput" placeholder="Uma SS por linha, por exemplo:&#10;1060419699&#10;1060179395&#10;&#10;Ou linhas da planilha, com tipo e tramitação:&#10;1060419699; Corte por falta de pagamento; 10/12/2026 08:00"></textarea>
       </div>
-      <p style="margin:0;font-size:.85rem;color:var(--dim)">Cole só as SS que estão abertas na planilha nova. Linhas com tipo e tramitação permitem importar as SS novas; linhas só com o número aparecem na prévia para lançar à mão. Também dá para enviar o arquivo na aba Configurações, em “Enviar planilha”.</p>
+      <p style="margin:0;font-size:.85rem;color:var(--dim)">Cole só as SS que estão abertas na planilha nova. Linhas com tipo e tramitação permitem importar as SS novas; linhas só com o número aparecem na prévia para lançar à mão. Também dá para enviar o arquivo na aba Planilhas.</p>
       <div class="dev-actions">
         <button type="button" class="dev-primary" id="cdGenerate">Gerar prévia</button>
         <button type="button" class="dev-secondary" data-close-closeday>Cancelar</button>
@@ -2717,10 +2740,11 @@ function render() {
   $("viewMainGraficos").hidden = state.view !== "graficos";
   $("viewMainRoteiros").hidden = state.view !== "roteiros";
   $("viewMainCalendario").hidden = state.view !== "calendario";
+  $("viewMainPlanilhas").hidden = state.view !== "planilhas";
   $("viewMainConfig").hidden = state.view !== "config";
   $("viewMainSeguranca").hidden = state.view !== "seguranca" || !canManageUsers();
   $("viewMainAcessos").hidden = state.view !== "acessos" || !canSeeAcessos();
-  [["mtQuadro", "quadro"], ["mtConcluidas", "concluidas"], ["mtGraficos", "graficos"], ["mtRoteiros", "roteiros"], ["mtCalendario", "calendario"], ["mtSeguranca", "seguranca"], ["mtAcessos", "acessos"], ["mtConfig", "config"]].forEach(function (pair) {
+  [["mtQuadro", "quadro"], ["mtConcluidas", "concluidas"], ["mtGraficos", "graficos"], ["mtRoteiros", "roteiros"], ["mtCalendario", "calendario"], ["mtPlanilhas", "planilhas"], ["mtSeguranca", "seguranca"], ["mtAcessos", "acessos"], ["mtConfig", "config"]].forEach(function (pair) {
     var btn = $(pair[0]);
     if (!btn) return;
     var active = state.view === pair[1];
@@ -5354,6 +5378,143 @@ function previewListHTML(title, items, fmt, note) {
   return html;
 }
 
+/* ---------- planilha de executados + reconhecimento automático ---------- */
+var uploadTipoManual = false;
+function uploadTipoAtual() {
+  var r = document.querySelector('input[name="uploadTipoPlanilha"]:checked');
+  return r ? r.value : "pendentes";
+}
+function marcarTipoPlanilha(tipo, detectado) {
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="uploadTipoPlanilha"]'), function (r) {
+    r.checked = r.value === tipo;
+  });
+  var wrap = $("uploadModoWrap");
+  if (wrap) wrap.hidden = tipo !== "pendentes";
+  var note = $("uploadDetectNote");
+  if (note) {
+    if (detectado) {
+      note.hidden = false;
+      note.textContent = "Entendi que esta é a planilha de " +
+        (tipo === "executados" ? "serviços executados" : "serviços pendentes") +
+        ". Se não for, troque a chave acima e gere a prévia de novo.";
+    } else {
+      note.hidden = true;
+      note.textContent = "";
+    }
+  }
+}
+/* Reconhece a planilha pelos cabeçalhos e pela situação das SS:
+   executados trazem coluna de conclusão/execução/baixa ou situação
+   finalizada/executada; pendentes trazem última tramitação e
+   situação aberta/programada. Sem sinal claro, devolve null. */
+function detectarTipoPlanilha(rows) {
+  if (!rows || !rows.length) return null;
+  var cab = (rows[0] || []).map(function (c) { return normHeader(c); }).join(" | ");
+  var pontosExec = 0, pontosPend = 0;
+  if (/conclus|execu|finaliz|baixa|encerr/.test(cab)) pontosExec += 3;
+  if (/ultima tramitacao|tramitacao/.test(cab)) pontosPend += 2;
+  if (/penden/.test(cab)) pontosPend += 2;
+  var amostra = rows.slice(1, 60).map(function (r) { return (r || []).join(" "); }).join(" ").toLowerCase();
+  if (/finalizad|executad|concluid/.test(amostra)) pontosExec += 2;
+  if (/\baberta\b|\bprogramada\b|pendente/.test(amostra)) pontosPend += 2;
+  if (pontosExec > pontosPend && pontosExec >= 2) return "executados";
+  if (pontosPend > pontosExec && pontosPend >= 2) return "pendentes";
+  return null;
+}
+var EXEC_ALIASES = {
+  ss: ["ss", "os", "ordem", "numero ss", "numero da ss"],
+  tipo: ["tipo", "tipo de servico", "servico"],
+  conclusao: ["conclusao", "data conclusao", "data de conclusao", "execucao", "data execucao",
+    "data de execucao", "finalizacao", "data finalizacao", "baixa", "data baixa", "data fim",
+    "concluida em", "executada em", "dt conclusao", "dt execucao"],
+  tramitacao: ["tramitacao", "ultima tramitacao", "abertura", "data abertura"],
+  localidade: ["localidade", "cod localidade", "codigo localidade"],
+  bairro: ["bairro"],
+  endereco: ["endereco", "logradouro", "rua"],
+  equipe: ["equipe"]
+};
+function rowsToExecutados(rows) {
+  if (!rows || !rows.length) return { linhas: [], recusadas: 0 };
+  var idx = {};
+  (rows[0] || []).forEach(function (cell, i) {
+    var h = normHeader(cell);
+    Object.keys(EXEC_ALIASES).forEach(function (key) {
+      if (idx[key] != null) return;
+      EXEC_ALIASES[key].forEach(function (alias) {
+        if (h === alias || h.indexOf(alias) === 0) idx[key] = i;
+      });
+    });
+  });
+  var start = idx.ss != null ? 1 : 0;
+  function g(row, key) {
+    var i = idx[key];
+    if (i == null || i >= row.length) return "";
+    var v = row[i];
+    return v == null ? "" : String(v).trim();
+  }
+  var linhas = [], recusadas = 0, vistos = {};
+  for (var r = start; r < rows.length; r++) {
+    var row = rows[r];
+    if (!row || row.join("").trim() === "") continue;
+    var ss = digitsOnly(g(row, "ss") || row[0]);
+    if (!ss || vistos[ss]) { if (!ss) recusadas++; continue; }
+    vistos[ss] = true;
+    var tipo = g(row, "tipo");
+    var mCod = tipo.match(/^\s*(\d+)\s*[-–—]/);
+    if (mCod && SCI_TIPO[mCod[1]]) tipo = SCI_TIPO[mCod[1]];
+    var conc = parseDateValue(g(row, "conclusao"));
+    var tram = parseDateValue(g(row, "tramitacao"));
+    var linha = { ss: ss, tipo: tipo };
+    if (conc != null) linha.concluidaEm = new Date(conc).toISOString();
+    if (tram != null) linha.tramitacao = new Date(tram).toISOString();
+    var loc = digitsOnly(g(row, "localidade"));
+    if (loc) linha.localidade = loc;
+    if (g(row, "bairro")) linha.bairro = g(row, "bairro");
+    if (g(row, "endereco")) linha.endereco = g(row, "endereco");
+    if (g(row, "equipe")) linha.equipe = g(row, "equipe");
+    linhas.push(linha);
+  }
+  return { linhas: linhas, recusadas: recusadas };
+}
+function executadosPreviewHTML(parsed) {
+  var porSS = {};
+  SERVICES.forEach(function (s) { porSS[s.os] = s; });
+  var concluir = [], ja = [], novas = [];
+  parsed.linhas.forEach(function (l) {
+    var s = porSS[l.ss];
+    if (!s) novas.push(l);
+    else if (s.done) ja.push(l);
+    else concluir.push(l);
+  });
+  function fmtLinha(l) {
+    var s = porSS[l.ss];
+    return "SS " + esc(l.ss) + " · " + esc((s && s.type) || l.tipo || "tipo não informado") +
+      (l.concluidaEm ? " · executada em " + esc(fmtDateTime(new Date(l.concluidaEm).getTime())) : " · sem data no arquivo (vale agora)") +
+      (l.equipe ? " · " + esc(l.equipe) : "");
+  }
+  var html = previewListHTML("SS abertas — serão concluídas", concluir, fmtLinha,
+    "Estão abertas no painel e vieram na planilha de executados.");
+  html += previewListHTML("SS que já estavam concluídas", ja, fmtLinha,
+    "Nada muda nelas.");
+  html += previewListHTML("SS que não estão no painel", novas, fmtLinha,
+    "Entram já concluídas, se tiverem tipo e localidade do Lote IV; as demais são recusadas.");
+  if (parsed.recusadas > 0) {
+    html += '<p style="margin:.5rem 0 0;font-size:.875rem;color:var(--danger);font-weight:600">' +
+      parsed.recusadas + " linha(s) recusada(s) (sem número de SS).</p>";
+  }
+  return html;
+}
+document.addEventListener("change", function (e) {
+  if (e.target && e.target.name === "uploadTipoPlanilha") {
+    uploadTipoManual = true;
+    marcarTipoPlanilha(e.target.value, false);
+    uploadLinhas = null;
+    $("uploadPreview").innerHTML = "";
+    $("uploadApplyBtn").disabled = true;
+  }
+  if (e.target && e.target.id === "uploadFile") uploadTipoManual = false;
+});
+
 /* ---------- enviar planilha (um só lugar) ---------- */
 var uploadLinhas = null;
 function uploadModoAtual() {
@@ -5397,6 +5558,25 @@ function doUploadPreview() {
   var text = $("uploadText").value;
   var modo = uploadModoAtual();
   function useRows(rows) {
+    if (!uploadTipoManual) {
+      var detectado = detectarTipoPlanilha(rows);
+      if (detectado) marcarTipoPlanilha(detectado, true);
+    }
+    if (uploadTipoAtual() === "executados") {
+      var parsedExec = rowsToExecutados(rows);
+      uploadLinhas = parsedExec.linhas;
+      var prevExec = $("uploadPreview");
+      if (!parsedExec.linhas.length) {
+        prevExec.innerHTML = "";
+        $("uploadApplyBtn").disabled = true;
+        if (st) { st.textContent = "Nenhuma SS válida na planilha de executados."; st.className = "cfg-status err"; }
+        return;
+      }
+      prevExec.innerHTML = executadosPreviewHTML(parsedExec);
+      $("uploadApplyBtn").disabled = false;
+      if (st) { st.textContent = "Prévia pronta com " + parsedExec.linhas.length + " SS executadas. Confira e toque em “Aplicar planilha”."; st.className = "cfg-status ok"; }
+      return;
+    }
     var parsed = rowsToServices(rows);
     uploadLinhas = parsed.linhas;
     var prev = $("uploadPreview");
@@ -5441,6 +5621,34 @@ function doUploadApply() {
   var st = $("uploadStatus");
   if (!uploadLinhas || !uploadLinhas.length) return;
   var btn = $("uploadApplyBtn");
+  if (uploadTipoAtual() === "executados") {
+    showConfirm({
+      title: "Aplicar a planilha de executados?",
+      text: "As SS abertas da lista serão concluídas com a data de execução do arquivo. Nada é reaberto por esta planilha.",
+      detail: uploadLinhas.length + " SS executadas na planilha.",
+      confirmLabel: "Aplicar executados",
+      onYes: function () {
+        if (btn) btn.disabled = true;
+        if (st) { st.textContent = "Aplicando os executados…"; st.className = "cfg-status"; }
+        api("aplicarExecutados", { linhas: uploadLinhas }).then(function (res) {
+          if (btn) btn.disabled = false;
+          if (res && res.ok) {
+            var msg = "Executados aplicados: " + (res.concluidas || 0) + " concluídas agora, " +
+              (res.jaConcluidas || 0) + " já estavam concluídas, " +
+              (res.inseridas || 0) + " entraram já concluídas.";
+            if (res.recusadas) msg += " Recusadas: " + res.recusadas + ".";
+            if (st) { st.textContent = msg; st.className = "cfg-status ok"; }
+            limparUpload();
+            loadLiveData(true);
+          } else if (st) { st.textContent = "Não foi possível aplicar. " + (res && res.erro ? "(" + res.erro + ")" : ""); st.className = "cfg-status err"; }
+        }).catch(function () {
+          if (btn) btn.disabled = false;
+          if (st) { st.textContent = "Não foi possível falar com o servidor. Verifique a conexão e tente de novo."; st.className = "cfg-status err"; }
+        });
+      }
+    });
+    return;
+  }
   if (uploadModoAtual() === "completa") {
     showConfirm({
       title: "Aplicar a planilha?",
@@ -6044,7 +6252,7 @@ $("logoutBtn").addEventListener("click", function () { logout(false); });
 $("logoutBtn2").addEventListener("click", function () { logout(false); });
 $("addBtn").addEventListener("click", function () { openServiceForm(null); });
 $("closeDayBtn").addEventListener("click", openCloseDay);
-$("importBtn").addEventListener("click", function () { state.view = "config"; render(); setTimeout(function () { var s = $("uploadSection"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); });
+$("importBtn").addEventListener("click", function () { state.view = "planilhas"; render(); setTimeout(function () { var s = $("uploadSection"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); });
 $("editForm").addEventListener("submit", submitServiceForm);
 $("cdGenerate").addEventListener("click", cdGeneratePreview);
 $("cdApply").addEventListener("click", cdApplyCloseDay);
