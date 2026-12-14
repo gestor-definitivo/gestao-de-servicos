@@ -277,6 +277,8 @@
   .prog-btn { display: inline-flex; align-items: center; gap: .4rem; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--surface); color: var(--accent); padding: .35rem .7rem; font-size: .875rem; font-weight: 700; cursor: pointer; font-family: inherit; min-height: 2rem; margin-left: .5rem; }
   .prog-btn svg { width: 1rem; height: 1rem; flex-shrink: 0; }
   .prog-btn:active { background: var(--surface-alt); }
+  .cal-falta { margin-top: 1rem; padding: .7rem .9rem; border-radius: var(--radius); background: #fdf3e3; border: 1.5px solid #d97706; color: #7c4a03; font-weight: 600; }
+  .cal-ok { margin-top: 1rem; padding: .7rem .9rem; border-radius: var(--radius); background: #e6f4ec; border: 1.5px solid #1e7a46; color: #14532d; font-weight: 600; }
   .cal-els { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: 1rem; }
   .cal-el { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: .35rem .8rem; font-family: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
   .cal-el.ativa { background: #0d9488; border-color: #0d9488; color: #fff; }
@@ -2737,6 +2739,7 @@ function render() {
   if (state.view === "graficos") renderCharts(now);
   if (state.view === "roteiros") renderRoteiros(now);
   if (state.view === "calendario") renderCalendario(now);
+  atualizarSinalCalendario(now);
   /* Segurança só é redesenhada quando os dados mudam (o formulário de
      criar usuário não pode ser apagado a cada segundo pelo cronômetro). */
   if (state.view === "seguranca" && canManageUsers() && segDirty) { renderSeguranca(now); segDirty = false; }
@@ -3394,6 +3397,26 @@ function elDaLeitura(l) {
   if (typeof LOC_EL !== "undefined" && LOC_EL[l.localidade]) return LOC_EL[l.localidade];
   return LOC_EL_OUTROS[l.localidade] || "Sem EL";
 }
+var ELS_OBRIGATORIOS = ["Capim Grosso", "Mairi", "Quixabeira", "Várzea do Poço"];
+function elsSemCronograma(ano, mes) {
+  var prefixo = ano + "-" + String(mes + 1).padStart(2, "0");
+  var presentes = {};
+  LEITURA.forEach(function (l) {
+    if (l.data.slice(0, 7) === prefixo) presentes[elDaLeitura(l)] = true;
+  });
+  return ELS_OBRIGATORIOS.filter(function (el) { return !presentes[el]; });
+}
+function atualizarSinalCalendario(now) {
+  var badge = $("mtCalendarioBadge");
+  if (!badge) return;
+  var hoje = new Date(now || Date.now());
+  var faltam = elsSemCronograma(hoje.getFullYear(), hoje.getMonth());
+  badge.hidden = !faltam.length;
+  badge.textContent = faltam.length ? "⚠ " + faltam.length : "";
+  badge.title = faltam.length
+    ? "Falta o cronograma de leitura de " + MESES_NOME[hoje.getMonth()] + ": " + faltam.join(", ")
+    : "";
+}
 function leituraFiltrada() {
   return calEL === "todos" ? LEITURA : LEITURA.filter(function (l) { return elDaLeitura(l) === calEL; });
 } /* linhas lidas do arquivo/foto aguardando confirmação */
@@ -3484,6 +3507,14 @@ function renderCalendario(now) {
       ? "Cronograma carregado: " + LEITURA.length + " linhas, de " + fmtDataCurta(LEITURA[0].data) + " a " + fmtDataCurta(LEITURA[LEITURA.length - 1].data) + "."
       : "Nenhum cronograma carregado ainda — suba o Excel ou a foto abaixo.") + "</p></header>";
 
+  var faltamMes = elsSemCronograma(ano, mes);
+  if (faltamMes.length) {
+    html += '<p class="cal-falta" role="alert">⚠ Falta subir o cronograma de leitura de ' +
+      MESES_NOME[mes] + " de " + ano + ": <strong>" + esc(faltamMes.join(", ")) + "</strong></p>";
+  } else {
+    html += '<p class="cal-ok">✓ Cronograma de leitura de ' + MESES_NOME[mes] + " de " + ano +
+      " completo: " + esc(ELS_OBRIGATORIOS.join(", ")) + ".</p>";
+  }
   var elsPresentes = {};
   LEITURA.forEach(function (l) { elsPresentes[elDaLeitura(l)] = (elsPresentes[elDaLeitura(l)] || 0) + 1; });
   var listaELs = Object.keys(elsPresentes).sort();
