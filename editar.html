@@ -3685,6 +3685,7 @@ document.addEventListener("touchend", function (e) {
 /* ---------- Segurança (só T): usuários ---------- */
 var segDirty = true;
 var segStatusMsg = null;
+var editUserLogin = null;
 function loadUsuarios() {
   if (!canManageUsers()) return;
   api("listarUsuarios", {}).then(function (res) {
@@ -3709,27 +3710,39 @@ function renderSeguranca(now) {
     '<option value="B">B — Bronze</option></select></div>' +
     '<div><label for="newUserNumber">Números do login</label><input id="newUserNumber" type="text" inputmode="numeric" placeholder="Ex.: 123456" /></div></div>' +
     '<div><label for="newUserName">Nome</label><input id="newUserName" type="text" placeholder="Nome da pessoa" /></div>' +
-    '<div class="fgrid"><div><label for="newUserEmail">E-mail (para recuperação de senha)</label><input id="newUserEmail" type="email" placeholder="exemplo@email.com" /></div>' +
     '<div><label for="newUserLote">Lote</label><select id="newUserLote">' +
-    ["", "I", "II", "III", "IV", "V", "VI"].map(function (l) { return '<option value="' + l + '"' + (l === "IV" ? " selected" : "") + '>' + (l ? "Lote " + l : "Sem lote") + "</option>"; }).join("") + "</select></div></div>" +
+    ["", "Lote I", "Lote II", "Lote III", "Lote IV"].map(function (l) { return '<option value="' + l + '"' + (l === "Lote IV" ? " selected" : "") + '>' + (l || "Sem lote") + "</option>"; }).join("") + "</select></div>" +
     '<div><label for="newUserPass">Senha inicial</label><input id="newUserPass" type="text" placeholder="Ex.: 123456" /></div>' +
     '</div><div class="cfg-actions"><button type="button" class="cfg-primary" id="createUserBtn">Criar usuário</button></div>' +
     '<p class="cfg-status" id="createUserStatus" role="status"></p></section>';
+  if (editUserLogin) {
+    var eu = users.filter(function (u) { return String(u.login || "").toUpperCase() === editUserLogin; })[0] || {};
+    html += '<section class="config-section"><h2>Editar usuário ' + esc(editUserLogin) + '</h2>' +
+      '<p class="config-desc">O login e o nível não mudam (o nível vem da inicial do login). Para trocar o nível, exclua e crie outro login.</p>' +
+      '<div class="cfg-form">' +
+      '<div><label for="editUserName">Nome</label><input id="editUserName" type="text" value="' + esc(eu.nome || "") + '" /></div>' +
+      '<div><label for="editUserLote">Lote</label><select id="editUserLote">' +
+      ["", "Lote I", "Lote II", "Lote III", "Lote IV"].map(function (l) { return '<option value="' + l + '"' + (l === (eu.lote || "") ? " selected" : "") + '>' + (l || "Sem lote") + "</option>"; }).join("") + "</select></div>" +
+      '</div><div class="cfg-actions"><button type="button" class="cfg-primary" id="saveUserBtn">Salvar alterações</button>' +
+      '<button type="button" class="dev-btn" id="cancelEditUserBtn">Cancelar</button></div>' +
+      '<p class="cfg-status" id="editUserStatus" role="status"></p></section>';
+  }
   html += '<section class="config-section"><h2>Usuários (' + users.length + ')</h2>';
   if (!users.length) {
     html += '<p class="config-desc">Nenhum usuário carregado ainda.</p>';
   } else {
-    html += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Login</th><th>Nome</th><th>Nível</th><th>Lote</th><th>E-mail</th><th>Ações</th></tr></thead><tbody>' +
+    html += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Login</th><th>Nome</th><th>Nível</th><th>Lote</th><th>Ações</th></tr></thead><tbody>' +
       users.map(function (u) {
         var login = String(u.login || "");
         var nv = String(u.nivel || login.charAt(0) || "").toUpperCase();
         return '<tr><td><strong>' + esc(login) + '</strong></td>' +
           '<td>' + esc(u.nome || "—") + '</td>' +
           '<td><span class="lvl-pill lvl-' + esc(nv) + '">' + esc(nivelNome(nv)) + '</span></td>' +
-          '<td>' + esc(u.lote ? "Lote " + u.lote : "—") + '</td>' +
-          '<td>' + esc(u.email || "—") + '</td>' +
-          '<td><button type="button" class="dev-btn" data-user-reset="' + esc(login) + '">Resetar senha</button> ' +
-          '<button type="button" class="dev-btn" data-user-unlock="' + esc(login) + '">Desbloquear</button></td></tr>';
+          '<td>' + esc(u.lote || "—") + '</td>' +
+          '<td><button type="button" class="dev-btn" data-user-edit="' + esc(login) + '">Editar</button> ' +
+          '<button type="button" class="dev-btn" data-user-reset="' + esc(login) + '">Resetar senha</button> ' +
+          '<button type="button" class="dev-btn" data-user-unlock="' + esc(login) + '">Desbloquear</button> ' +
+          '<button type="button" class="dev-btn danger" data-user-delete="' + esc(login) + '">Excluir</button></td></tr>';
       }).join("") + "</tbody></table></div>";
   }
   html += "</section>";
@@ -3741,6 +3754,16 @@ function renderSeguranca(now) {
   }
   var createBtn = $("createUserBtn");
   if (createBtn) createBtn.addEventListener("click", createUsuario);
+  Array.prototype.forEach.call(box.querySelectorAll("[data-user-edit]"), function (b) {
+    b.addEventListener("click", function () { editUserLogin = b.getAttribute("data-user-edit"); segDirty = true; render(); var n = $("editUserName"); if (n) n.focus(); });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll("[data-user-delete]"), function (b) {
+    b.addEventListener("click", function () { excluirUsuario(b.getAttribute("data-user-delete")); });
+  });
+  var saveUserBtn = $("saveUserBtn");
+  if (saveUserBtn) saveUserBtn.addEventListener("click", salvarEdicaoUsuario);
+  var cancelEditUserBtn = $("cancelEditUserBtn");
+  if (cancelEditUserBtn) cancelEditUserBtn.addEventListener("click", function () { editUserLogin = null; segDirty = true; render(); });
   Array.prototype.forEach.call(box.querySelectorAll("[data-user-reset]"), function (b) {
     b.addEventListener("click", function () { resetSenhaUsuario(b.getAttribute("data-user-reset")); });
   });
@@ -3753,22 +3776,51 @@ function createUsuario() {
   var initial = $("newUserInitial").value;
   var number = digitsOnly($("newUserNumber").value);
   var nome = $("newUserName").value.trim();
-  var email = $("newUserEmail").value.trim();
   var lote = $("newUserLote").value;
   var senha = $("newUserPass").value;
   if (!number) { fail("Informe os números do login."); return; }
   if (!nome) { fail("Informe o nome da pessoa."); return; }
-  if (!email || email.indexOf("@") < 0) { fail("Informe um e-mail válido."); return; }
   if (!senha || senha.length < 6) { fail("A senha inicial precisa ter pelo menos 6 caracteres."); return; }
   var login = initial + number;
   segStatusMsg = { text: "Criando o usuário " + login + "…", kind: "" };
   segDirty = true; render();
-  api("criarUsuario", { login: login, nome: nome, email: email, lote: lote, senhaInicial: senha }).then(function (res) {
+  api("criarUsuario", { login: login, nome: nome, lote: lote, senhaInicial: senha }).then(function (res) {
     if (res && res.ok) {
       segStatusMsg = { text: "Usuário " + login + " criado. A senha inicial vale até o primeiro acesso.", kind: "ok" };
       loadUsuarios();
     } else fail("Não foi possível criar o usuário. " + (res && res.erro ? "(" + res.erro + ")" : ""));
   }).catch(function () { fail("Não foi possível falar com o servidor. Verifique a conexão e tente de novo."); });
+}
+function salvarEdicaoUsuario() {
+  var nome = $("editUserName").value.trim();
+  var lote = $("editUserLote").value;
+  var st = $("editUserStatus");
+  if (!nome) { if (st) { st.textContent = "Informe o nome da pessoa."; st.className = "cfg-status err"; } return; }
+  if (st) { st.textContent = "Salvando…"; st.className = "cfg-status"; }
+  api("editarUsuario", { loginAlvo: editUserLogin, nome: nome, lote: lote }).then(function (res) {
+    if (res && res.ok) {
+      segStatusMsg = { text: "Usuário " + editUserLogin + " atualizado.", kind: "ok" };
+      editUserLogin = null;
+      loadUsuarios();
+    } else if (st) { st.textContent = "Não foi possível salvar. " + (res && res.erro ? "(" + res.erro + ")" : ""); st.className = "cfg-status err"; }
+  }).catch(function () { if (st) { st.textContent = "Não foi possível falar com o servidor. Verifique a conexão e tente de novo."; st.className = "cfg-status err"; } });
+}
+function excluirUsuario(loginAlvo) {
+  showConfirm({
+    title: "Excluir o usuário " + loginAlvo + "?",
+    text: "O login é apagado e a pessoa não consegue mais entrar. Isso não apaga nenhuma SS.",
+    detail: "Se for só trocar a senha, use Resetar senha.",
+    confirmLabel: "Excluir usuário",
+    onYes: function () {
+      api("excluirUsuario", { loginAlvo: loginAlvo }).then(function (res) {
+        if (res && res.ok) {
+          if (editUserLogin === loginAlvo) editUserLogin = null;
+          segStatusMsg = { text: "Usuário " + loginAlvo + " excluído.", kind: "ok" };
+          loadUsuarios();
+        } else alert("Não foi possível excluir. " + (res && res.erro === "titular_protegido" ? "O titular principal não pode ser excluído." : res && res.erro ? "(" + res.erro + ")" : ""));
+      }).catch(function () { alert("Não foi possível falar com o servidor. Verifique a conexão e tente de novo."); });
+    }
+  });
 }
 function resetSenhaUsuario(loginAlvo) {
   showConfirm({
@@ -3936,12 +3988,12 @@ function paintElLotes() {
   if (!box) return;
   var map = {};
   elLotes.forEach(function (a) { map[canonEl(a.el)] = a.lote != null ? String(a.lote) : ""; });
-  var lotes = ["", "I", "II", "III", "IV", "V", "VI"];
+  var lotes = ["", "Lote I", "Lote II", "Lote III", "Lote IV"];
   box.innerHTML = EL_NAMES.map(function (el) {
     var cur = map[canonEl(el)] || "";
-    return '<div class="rule-row"><div><p class="rl-name" style="margin:0">EL ' + esc(el) + '</p><p class="rl-desc" style="margin:0">Lote atual: ' + esc(cur ? "Lote " + cur : "não definido") + '</p></div>' +
+    return '<div class="rule-row"><div><p class="rl-name" style="margin:0">EL ' + esc(el) + '</p><p class="rl-desc" style="margin:0">Lote atual: ' + esc(cur || "não definido") + '</p></div>' +
       '<select data-el-lote="' + esc(el) + '" style="border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);color:var(--text);padding:.45rem .6rem;font-size:.9375rem;font-family:inherit">' +
-      lotes.map(function (l) { return '<option value="' + l + '"' + (l === cur ? " selected" : "") + '>' + (l ? "Lote " + l : "Sem lote") + "</option>"; }).join("") +
+      lotes.map(function (l) { return '<option value="' + l + '"' + (l === cur ? " selected" : "") + '>' + (l || "Sem lote") + "</option>"; }).join("") +
       "</select></div>";
   }).join("");
 }
@@ -4554,7 +4606,7 @@ function paintUserChip() {
   var nome = usuario.nome || usuario.login || "—";
   if (nameEl) nameEl.textContent = nome + " · " + (usuario.login || "");
   if (lvlEl) { lvlEl.textContent = nivelNome(nivel()); lvlEl.className = "lvl-pill lvl-" + nivel(); }
-  if (sub) sub.textContent = "Painel de serviços" + (usuario.lote ? " · Lote " + usuario.lote : " · todos os lotes");
+  if (sub) sub.textContent = "Painel de serviços" + (usuario.lote ? " · " + usuario.lote : " · todos os lotes");
   if (desc) desc.textContent = "Logado como " + nome + " (" + (usuario.login || "") + " — " + nivelNome(nivel()) + "). Ao fechar a aba, a sessão termina.";
 }
 

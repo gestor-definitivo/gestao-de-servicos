@@ -50,7 +50,7 @@
   /* Maiúscula só na identificação (T + números). Na senha, nunca: ao
      tocar em "Mostrar" o campo vira texto e a senha aparecia toda em
      maiúscula, mesmo digitada em minúscula (14/12/2026). */
-  #loginUser, #forgotUser { text-transform: uppercase; }
+  #loginUser { text-transform: uppercase; }
   input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
   .login-row { display: flex; gap: .5rem; align-items: stretch; }
   .login-prefix { flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin-top: .25rem; min-width: 3rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-alt); color: var(--accent); font-size: 1.125rem; font-weight: 800; padding: 0 .75rem; }
@@ -74,7 +74,6 @@
   .link-btn { border: none; background: none; color: var(--accent); font-size: .9375rem; font-weight: 700; font-family: inherit; cursor: pointer; padding: .5rem; text-decoration: underline; text-underline-offset: 3px; }
   .link-row { margin-top: 1rem; text-align: center; }
   .back-row { margin-top: .75rem; text-align: center; }
-  .masked-email { margin: .75rem 0 0; font-size: .9375rem; font-weight: 600; color: var(--accent); text-align: center; }
   .code-input { letter-spacing: .35em; text-align: center; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 1.25rem; font-weight: 700; }
   [hidden] { display: none !important; }
   footer { margin-top: 1.5rem; font-size: .78rem; color: var(--dim); text-align: center; }
@@ -107,9 +106,7 @@
     </div>
     <p class="entry-status" id="loginStatus" role="status"></p>
     <button type="submit" class="entry-btn" id="loginSubmit">Entrar</button>
-    <div class="link-row">
-      <button type="button" class="link-btn" id="forgotLink">Esqueci minha senha</button>
-    </div>
+    <p class="hint" style="text-align:center;margin-top:.9rem">Esqueceu a senha? Peça ao titular para resetar o seu acesso. Você entra com a senha inicial e cria a sua senha nova.</p>
   </form>
 
   <!-- Modo: troca obrigatória da senha inicial -->
@@ -131,41 +128,6 @@
     </div>
     <p class="entry-status" id="firstStatus" role="status"></p>
     <button type="submit" class="entry-btn" id="firstSubmit">Trocar senha e entrar</button>
-    <div class="back-row">
-      <button type="button" class="link-btn" data-show="login">Voltar para o login</button>
-    </div>
-  </form>
-
-  <!-- Modo: esqueci a senha -->
-  <form id="forgotForm" hidden autocomplete="off">
-    <p class="entry-desc" style="margin-top:0">Digite a sua identificação de acesso. Se ela estiver cadastrada, um código de 4 dígitos vai para o seu e-mail.</p>
-    <div class="field">
-      <label for="forgotUser">Identificação de acesso</label>
-      <input id="forgotUser" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
-    </div>
-    <p class="masked-email" id="forgotEmail" hidden></p>
-    <div id="forgotStep2" hidden>
-      <div class="field">
-        <label for="forgotCode">Código de 4 dígitos</label>
-        <input id="forgotCode" class="code-input" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="0000" />
-      </div>
-      <div class="field">
-        <label for="forgotNew">Senha nova (mínimo 6 caracteres)</label>
-        <div class="pass-wrap">
-          <input id="forgotNew" type="password" autocomplete="new-password" minlength="6" />
-          <button type="button" class="eye-btn" data-eye="forgotNew" aria-label="Mostrar ou esconder a senha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
-        </div>
-      </div>
-      <div class="field">
-        <label for="forgotConfirm">Confirme a senha nova</label>
-        <div class="pass-wrap">
-          <input id="forgotConfirm" type="password" autocomplete="new-password" minlength="6" />
-          <button type="button" class="eye-btn" data-eye="forgotConfirm" aria-label="Mostrar ou esconder a senha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
-        </div>
-      </div>
-    </div>
-    <p class="entry-status" id="forgotStatus" role="status"></p>
-    <button type="submit" class="entry-btn" id="forgotSubmit">Enviar código</button>
     <div class="back-row">
       <button type="button" class="link-btn" data-show="login">Voltar para o login</button>
     </div>
@@ -250,9 +212,6 @@
   loginInput.addEventListener("input", function () {
     loginInput.value = (loginInput.value || "").toUpperCase().replace(/\s+/g, "");
   });
-  document.getElementById("forgotUser").addEventListener("input", function (e) {
-    e.target.value = (e.target.value || "").toUpperCase().replace(/\s+/g, "");
-  });
 
   /* Olho para mostrar/esconder a senha: só o símbolo, sem texto. */
   var EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -271,25 +230,14 @@
 
   var loginForm = document.getElementById("loginForm");
   var firstForm = document.getElementById("firstAccessForm");
-  var forgotForm = document.getElementById("forgotForm");
   function showMode(mode) {
     loginForm.hidden = mode !== "login";
     firstForm.hidden = mode !== "first";
-    forgotForm.hidden = mode !== "forgot";
     window.scrollTo(0, 0);
   }
   Array.prototype.forEach.call(document.querySelectorAll("[data-show='login']"), function (b) {
     b.addEventListener("click", function () { showMode("login"); });
   });
-  document.getElementById("forgotLink").addEventListener("click", function () {
-    document.getElementById("forgotUser").value = readLogin();
-    document.getElementById("forgotStep2").hidden = true;
-    document.getElementById("forgotEmail").hidden = true;
-    document.getElementById("forgotSubmit").textContent = "Enviar código";
-    setStatus("forgotStatus", "");
-    showMode("forgot");
-  });
-
   function setStatus(id, msg, kind) {
     var el = document.getElementById(id);
     if (!el) return;
@@ -301,8 +249,6 @@
     if (res.erro === "login_invalido" || res.erro === "usuario_ou_senha_invalidos" || res.erro === "nao_autorizado") return "Identificação ou senha incorretas. Tente de novo.";
     if (res.erro === "usuario_bloqueado") return "Este acesso está bloqueado. Fale com o titular do sistema.";
     if (res.erro === "senha_inicial_expirada") return "A senha inicial expirou (só vale 1 hora). Peça uma senha inicial nova ao titular do sistema.";
-    if (res.erro === "codigo_invalido") return "Código incorreto. Confira o código do e-mail e tente de novo.";
-    if (res.erro === "codigo_expirado") return "O código expirou. Peça um código novo.";
     if (res.erro === "senhas_diferentes") return "As senhas novas não batem. Digite a mesma senha nos dois campos.";
     if (res.erro === "senha_curta") return "A senha nova precisa ter pelo menos 6 caracteres.";
     if (res.erro === "usuario_nao_encontrado") return "Essa identificação não está cadastrada.";
@@ -364,65 +310,6 @@
     }).catch(function () {
       submit.disabled = false;
       setStatus("firstStatus", friendlyError(null), "err");
-    });
-  });
-
-  /* --- Esqueci a senha: passo 1 pede o código, passo 2 redefine --- */
-  var forgotLogin = "";
-  var forgotStep = 1;
-  forgotForm.addEventListener("submit", function (e) {
-    e.preventDefault();
-    var submit = document.getElementById("forgotSubmit");
-    if (forgotStep === 1) {
-      forgotLogin = (document.getElementById("forgotUser").value || "").trim().toUpperCase();
-      if (!forgotLogin) { setStatus("forgotStatus", "Digite a sua identificação de acesso.", "err"); return; }
-      setStatus("forgotStatus", "Enviando o código…");
-      submit.disabled = true;
-      api("solicitarRecuperacao", { login: forgotLogin }).then(function (res) {
-        submit.disabled = false;
-        if (res && res.ok) {
-          var em = document.getElementById("forgotEmail");
-          em.textContent = res.emailMascarado ? ("Código enviado para " + res.emailMascarado) : "Código enviado para o seu e-mail.";
-          em.hidden = false;
-          document.getElementById("forgotStep2").hidden = false;
-          document.getElementById("forgotCode").required = true;
-          document.getElementById("forgotNew").required = true;
-          document.getElementById("forgotConfirm").required = true;
-          forgotStep = 2;
-          submit.textContent = "Redefinir senha";
-          setStatus("forgotStatus", "Digite o código de 4 dígitos e a senha nova.", "ok");
-          document.getElementById("forgotCode").focus();
-        } else {
-          setStatus("forgotStatus", friendlyError(res), "err");
-        }
-      }).catch(function () {
-        submit.disabled = false;
-        setStatus("forgotStatus", friendlyError(null), "err");
-      });
-      return;
-    }
-    var codigo = (document.getElementById("forgotCode").value || "").trim();
-    var nova = document.getElementById("forgotNew").value;
-    var conf = document.getElementById("forgotConfirm").value;
-    if (!/^\d{4}$/.test(codigo)) { setStatus("forgotStatus", "Digite o código de 4 dígitos que chegou no e-mail.", "err"); return; }
-    if (!nova || nova.length < 6) { setStatus("forgotStatus", "A senha nova precisa ter pelo menos 6 caracteres.", "err"); return; }
-    if (nova !== conf) { setStatus("forgotStatus", "As senhas novas não batem. Digite a mesma senha nos dois campos.", "err"); return; }
-    setStatus("forgotStatus", "Redefinindo a senha…");
-    submit.disabled = true;
-    api("redefinirSenhaComCodigo", { login: forgotLogin, codigo: codigo, novaSenha: nova, confirmarSenha: conf }).then(function (res) {
-      submit.disabled = false;
-      if (res && res.ok) {
-        setStatus("forgotStatus", "Senha redefinida. Entre com a senha nova.", "ok");
-        forgotStep = 1;
-        document.getElementById("loginUser").value = forgotLogin;
-        document.getElementById("loginPass").value = "";
-        setTimeout(function () { showMode("login"); document.getElementById("loginPass").focus(); }, 1200);
-      } else {
-        setStatus("forgotStatus", friendlyError(res), "err");
-      }
-    }).catch(function () {
-      submit.disabled = false;
-      setStatus("forgotStatus", friendlyError(null), "err");
     });
   });
 })();
