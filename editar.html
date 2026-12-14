@@ -2873,7 +2873,7 @@ function render() {
   bG.textContent = cAll.vencidas + " venc."; bG.hidden = !(cAll.vencidas > 0);
   var bR = $("mtRoteirosBadge");
   bR.textContent = cAll.abertas; bR.hidden = !(cAll.abertas > 0);
-  if (state.view === "graficos") renderCharts(now);
+  if (state.view === "graficos") { renderCharts(now); if (typeof reaplicarSecoesFechadas === "function") reaplicarSecoesFechadas(); }
   if (state.view === "roteiros") renderRoteiros(now);
   if (state.view === "calendario") renderCalendario(now);
   atualizarSinalCalendario(now);
