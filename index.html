@@ -77,6 +77,8 @@
   .code-input { letter-spacing: .35em; text-align: center; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 1.25rem; font-weight: 700; }
   [hidden] { display: none !important; }
   footer { margin-top: 1.5rem; font-size: .78rem; color: var(--dim); text-align: center; }
+  .remember-row { display: flex; gap: .6rem; align-items: flex-start; margin-top: 1rem; cursor: pointer; font-size: .9rem; line-height: 1.4; }
+  .remember-row input { width: 1.25rem; height: 1.25rem; margin-top: .1rem; flex-shrink: 0; accent-color: #0d9488; }
 </style>
 </head>
 <body>
@@ -104,6 +106,10 @@
         <button type="button" class="eye-btn" data-eye="loginPass" aria-label="Mostrar ou esconder a senha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
     </div>
+    <label class="remember-row" for="loginRemember">
+      <input type="checkbox" id="loginRemember" checked />
+      <span><strong>Lembrar meu acesso</strong> neste aparelho por 30 dias — quem usa todo dia entra direto, sem digitar a senha. Desmarque em aparelho compartilhado.</span>
+    </label>
     <p class="entry-status" id="loginStatus" role="status"></p>
     <button type="submit" class="entry-btn" id="loginSubmit">Entrar</button>
     <p class="hint" style="text-align:center;margin-top:.9rem">Esqueceu a senha? Peça ao titular para resetar o seu acesso. Você entra com a senha inicial e cria a sua senha nova.</p>
@@ -151,6 +157,7 @@
   var API_URL = "https://script.google.com/macros/s/AKfycbydh5ZYc5S_BQEZJ_99Q3JU3_s9V_FCvXl9WpBlOgowrUT_HrTFa8Vj8N_dz0fT7FWyfg/exec";
   var TOKEN_KEY = "gdToken";
   var USER_KEY = "gdUsuario";
+  var REMEMBER_KEY = "gdLembrar";
 
   function api(action, payload) {
     var body = payload || {};
@@ -161,10 +168,22 @@
       body: JSON.stringify(body)
     }).then(function (r) { return r.json(); });
   }
+  function lembrarMarcado() {
+    var cx = document.getElementById("loginRemember");
+    return !!(cx && cx.checked);
+  }
   function saveSession(token, usuario) {
     try {
       sessionStorage.setItem(TOKEN_KEY, token);
       sessionStorage.setItem(USER_KEY, JSON.stringify(usuario || null));
+      if (lembrarMarcado()) {
+        localStorage.setItem(REMEMBER_KEY, JSON.stringify({
+          token: token, usuario: usuario || null,
+          login: usuario && usuario.login ? usuario.login : ""
+        }));
+      } else {
+        localStorage.removeItem(REMEMBER_KEY);
+      }
     } catch (e) {}
   }
   function goPanel() { window.location.href = "editar.html"; }
@@ -185,6 +204,19 @@
   var existingToken = null;
   try { existingToken = sessionStorage.getItem(TOKEN_KEY); } catch (e) {}
   if (existingToken) { goPanel(); return; }
+
+  /* Acesso lembrado neste aparelho: entra direto (o servidor confere
+     o token; se tiver expirado ou sido apagado, volta para o login). */
+  var lembrado = null;
+  try { lembrado = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null"); } catch (e) {}
+  if (lembrado && lembrado.token) {
+    try {
+      sessionStorage.setItem(TOKEN_KEY, lembrado.token);
+      sessionStorage.setItem(USER_KEY, JSON.stringify(lembrado.usuario || null));
+    } catch (e) {}
+    goPanel();
+    return;
+  }
 
   /* ?inicial=T|G|R|P|B trava a inicial da identificação. */
   var lockedInitial = "";
@@ -209,6 +241,7 @@
     if (lockedInitial) return lockedInitial + v.replace(/^[TGRPB]/, "");
     return v;
   }
+  if (lembrado && lembrado.login && !lockedInitial) loginInput.value = lembrado.login;
   loginInput.addEventListener("input", function () {
     loginInput.value = (loginInput.value || "").toUpperCase().replace(/\s+/g, "");
   });
@@ -267,11 +300,10 @@
     if (!user || !pass) { setStatus("loginStatus", "Digite a identificação e a senha.", "err"); return; }
     setStatus("loginStatus", "Verificando…");
     submit.disabled = true;
-    api("login", { user: user, pass: pass }).then(function (res) {
+    api("login", { user: user, pass: pass, lembrar: lembrarMarcado(), ua: navigator.userAgent || "" }).then(function (res) {
       submit.disabled = false;
       if (res && res.ok && res.token) {
         saveSession(res.token, res.usuario);
-        registrarAcesso();
         goPanel();
       } else if (res && res.ok && res.tokenTemporario && res.exigeTrocaSenha) {
         tempToken = res.tokenTemporario;
@@ -298,11 +330,10 @@
     if (!tempToken) { setStatus("firstStatus", "Sessão expirada. Entre de novo com a senha inicial.", "err"); showMode("login"); return; }
     setStatus("firstStatus", "Trocando a senha…");
     submit.disabled = true;
-    api("trocarSenhaPrimeiroAcesso", { tokenTemporario: tempToken, novaSenha: nova, confirmarSenha: conf }).then(function (res) {
+    api("trocarSenhaPrimeiroAcesso", { tokenTemporario: tempToken, novaSenha: nova, confirmarSenha: conf, lembrar: lembrarMarcado(), ua: navigator.userAgent || "" }).then(function (res) {
       submit.disabled = false;
       if (res && res.ok && res.token) {
         saveSession(res.token, res.usuario);
-        registrarAcesso();
         goPanel();
       } else {
         setStatus("firstStatus", friendlyError(res), "err");

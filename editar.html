@@ -277,6 +277,20 @@
   .prog-btn { display: inline-flex; align-items: center; gap: .4rem; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--surface); color: var(--accent); padding: .35rem .7rem; font-size: .875rem; font-weight: 700; cursor: pointer; font-family: inherit; min-height: 2rem; margin-left: .5rem; }
   .prog-btn svg { width: 1rem; height: 1rem; flex-shrink: 0; }
   .prog-btn:active { background: var(--surface-alt); }
+  .cal-nav { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
+  .cal-mes { font-size: 1.25rem; text-transform: capitalize; margin: 0 .25rem; }
+  .cal-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; margin-top: .75rem; }
+  .cal-cab { text-align: center; font-weight: 700; font-size: .8rem; color: var(--dim); text-transform: capitalize; padding: .25rem 0; }
+  .cal-dia { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; min-height: 5.2rem; padding: .4rem; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); font-family: inherit; cursor: pointer; text-align: left; overflow: hidden; }
+  .cal-dia.vazio { border: none; background: none; cursor: default; }
+  .cal-dia.fds { background: var(--surface-alt); }
+  .cal-dia.hoje { outline: 2.5px solid var(--accent); }
+  .cal-dia.sel { border-color: var(--teal, #0d9488); box-shadow: inset 0 0 0 1.5px #0d9488; }
+  .cal-num { font-size: 1.05rem; font-weight: 800; line-height: 1.1; }
+  .cal-semana { font-size: .68rem; color: var(--dim); text-transform: capitalize; }
+  .cal-feriado { font-size: .65rem; font-weight: 700; color: var(--danger); line-height: 1.15; }
+  .cal-pessoa { font-size: .68rem; line-height: 1.2; background: #e6f4f1; color: #0b5c50; border-radius: .35rem; padding: .05rem .3rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 700px) { .cal-dia { min-height: 4.2rem; padding: .3rem; } .cal-pessoa { font-size: .6rem; } .cal-semana { display: none; } }
   .rot-row .prog-btn { margin: .45rem 0 0; }
 
   /* ===== Melhorias A–S: selo EL, ícone de tipo, perto de vencer, compacto, filtros fixos, progresso ===== */
@@ -943,6 +957,7 @@
 
   <div id="viewMainGraficos" hidden></div>
   <div id="viewMainRoteiros" hidden></div>
+  <div id="viewMainCalendario" hidden></div>
   <div id="viewMainSeguranca" hidden></div>
 
   <div id="viewMainConfig" hidden>
@@ -1189,6 +1204,11 @@
       <span>Roteiros</span>
       <span class="st-badge countdown" id="mtRoteirosBadge" hidden></span>
     </button>
+    <button type="button" class="sheet-tab" id="mtCalendario" title="Calendário" data-mainview="calendario" aria-label="Aba Calendário — cronograma de leitura e disponibilidade das equipes" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span>Calendário</span>
+      <span class="st-badge countdown" id="mtCalendarioBadge" hidden></span>
+    </button>
     <button type="button" class="sheet-tab" id="mtSeguranca" title="Segurança" data-mainview="seguranca" aria-label="Aba Segurança — usuários do sistema" aria-pressed="false" hidden>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       <span>Segurança</span>
@@ -1361,6 +1381,7 @@
         <input id="progData" type="date" />
       </div>
       <p id="progAviso" hidden style="color:var(--warn);font-weight:600;margin:0"></p>
+      <p id="progAvisoLeitura" hidden style="color:var(--warn);font-weight:600;margin:0"></p>
       <p class="dev-status" id="progStatus" role="status"></p>
       <div class="dev-actions">
         <button type="button" class="dev-primary" id="progConfirm">Programar tudo</button>
@@ -1398,6 +1419,7 @@ if (!usuario) usuario = { login: "", nome: "", nivel: "", lote: "" };
 
 function logout(localOnly) {
   var t = token;
+  try { localStorage.removeItem("gdLembrar"); } catch (e) {}
   token = null;
   try { sessionStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(USER_KEY); } catch (e) {}
   if (localOnly) { window.location.href = "index.html"; return; }
@@ -1405,7 +1427,15 @@ function logout(localOnly) {
   window.location.href = "index.html";
 }
 function sessionExpired() {
-  try { sessionStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(USER_KEY); } catch (e) {}
+  try {
+    sessionStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(USER_KEY);
+    /* Token lembrado vencido/apagado: guarda só a identificação para
+       preencher o login, sem entrar direto de novo. */
+    var lembrado = JSON.parse(localStorage.getItem("gdLembrar") || "null");
+    if (lembrado) {
+      localStorage.setItem("gdLembrar", JSON.stringify({ login: lembrado.login || "" }));
+    }
+  } catch (e) {}
   token = null;
   window.location.href = "index.html";
 }
@@ -2005,6 +2035,7 @@ function applyPayload(payload, opts) {
       if (SERVICES[i].os === ss) { SERVICES[i].done = pendingDone[ss]; break; }
     }
   });
+  if (Array.isArray(payload.leitura)) LEITURA = payload.leitura;
   if (payload.regrasCorte) regrasCorte = payload.regrasCorte;
   if (payload.monitoramento) monitoramento = payload.monitoramento;
   dataLoaded = true;
@@ -2312,12 +2343,16 @@ function buildIndexes() {
 function visibleServices() {
   return SERVICES.filter(function (s) { return loteVisivel(s); });
 }
+/* Concluída de outro dia some do quadro (fica só na aba Concluídas,
+   nos períodos de 7/30 dias). Sem isso, o contador "Concluídas hoje"
+   somava as concluídas antigas que continuam no banco. */
+function concluidaHoje(s, now) { return !!s.done && isSameDayMs(s.done, now); }
 function countsFrom(list, now) {
   var c = { vencidas: 0, hoje: 0, prazo: 0, concluidas: 0, abertas: 0, total: 0 };
   list.forEach(function (s) {
     var st = statusOf(s, now);
     if (st === "vencida") c.vencidas++; else if (st === "hoje") c.hoje++;
-    else if (st === "prazo") c.prazo++; else c.concluidas++;
+    else if (st === "prazo") c.prazo++; else if (concluidaHoje(s, now)) c.concluidas++;
   });
   c.abertas = c.vencidas + c.hoje + c.prazo;
   c.total = c.abertas + c.concluidas;
@@ -2357,7 +2392,7 @@ function renderElSummary(now) {
     if (!map[key]) { map[key] = { key: key, label: s.el ? "EL " + s.el : "Sem EL", vencidas: 0, hoje: 0, prazo: 0, abertas: 0, concluidas: 0 }; order.push(key); }
     var g = map[key], st = statusOf(s, now);
     if (st === "vencida") g.vencidas++; else if (st === "hoje") g.hoje++;
-    else if (st === "prazo") g.prazo++; else g.concluidas++;
+    else if (st === "prazo") g.prazo++; else if (concluidaHoje(s, now)) g.concluidas++;
   });
   var list = order.map(function (k) { return map[k]; });
   list.forEach(function (g) { g.abertas = g.vencidas + g.hoje + g.prazo; });
@@ -2597,7 +2632,7 @@ function render() {
 
   // Quadro
   var pending = base.filter(function (s) { return !s.done; });
-  var done = base.filter(function (s) { return !!s.done; });
+  var done = base.filter(function (s) { return concluidaHoje(s, now); });
   pending.sort(function (a, b) { return deadlineFor(a) - deadlineFor(b); });
   done.sort(function (a, b) { return b.done - a.done; });
   var ordered = pending.concat(done);
@@ -2610,7 +2645,7 @@ function render() {
       case "programadas": return !s.done && s.prog;
       case "progHoje": return !s.done && s.prog && parseProgDate(s) != null && isSameDayMs(parseProgDate(s), now);
       case "progAmanha": return !s.done && s.prog && parseProgDate(s) != null && isSameDayMs(parseProgDate(s), now + 86400000);
-      case "concluidas": return !!s.done;
+      case "concluidas": return concluidaHoje(s, now);
       default: return true;
     }
   });
@@ -2676,10 +2711,11 @@ function render() {
   $("viewMainConcluidas").hidden = state.view !== "concluidas";
   $("viewMainGraficos").hidden = state.view !== "graficos";
   $("viewMainRoteiros").hidden = state.view !== "roteiros";
+  $("viewMainCalendario").hidden = state.view !== "calendario";
   $("viewMainConfig").hidden = state.view !== "config";
   $("viewMainSeguranca").hidden = state.view !== "seguranca" || !canManageUsers();
   $("viewMainAcessos").hidden = state.view !== "acessos" || !canSeeAcessos();
-  [["mtQuadro", "quadro"], ["mtConcluidas", "concluidas"], ["mtGraficos", "graficos"], ["mtRoteiros", "roteiros"], ["mtSeguranca", "seguranca"], ["mtAcessos", "acessos"], ["mtConfig", "config"]].forEach(function (pair) {
+  [["mtQuadro", "quadro"], ["mtConcluidas", "concluidas"], ["mtGraficos", "graficos"], ["mtRoteiros", "roteiros"], ["mtCalendario", "calendario"], ["mtSeguranca", "seguranca"], ["mtAcessos", "acessos"], ["mtConfig", "config"]].forEach(function (pair) {
     var btn = $(pair[0]);
     if (!btn) return;
     var active = state.view === pair[1];
@@ -2697,6 +2733,7 @@ function render() {
   bR.textContent = cAll.abertas; bR.hidden = !(cAll.abertas > 0);
   if (state.view === "graficos") renderCharts(now);
   if (state.view === "roteiros") renderRoteiros(now);
+  if (state.view === "calendario") renderCalendario(now);
   /* Segurança só é redesenhada quando os dados mudam (o formulário de
      criar usuário não pode ser apagado a cada segundo pelo cronômetro). */
   if (state.view === "seguranca" && canManageUsers() && segDirty) { renderSeguranca(now); segDirty = false; }
@@ -2752,8 +2789,8 @@ function groupSummary(now, keyFn, labelFn, list) {
     if (!map[key]) { map[key] = { key: key, label: labelFn(s), vencidas: 0, hoje: 0, prazo: 0, concluidas: 0, abertas: 0, total: 0 }; order.push(key); }
     var g = map[key], st = statusOf(s, now);
     if (st === "vencida") g.vencidas++; else if (st === "hoje") g.hoje++;
-    else if (st === "prazo") g.prazo++; else g.concluidas++;
-    g.total++;
+    else if (st === "prazo") g.prazo++; else if (concluidaHoje(s, now)) g.concluidas++;
+    if (st !== "concluida" || concluidaHoje(s, now)) g.total++;
   });
   var out = order.map(function (k) { return map[k]; });
   out.forEach(function (g) { g.abertas = g.vencidas + g.hoje + g.prazo; });
@@ -3335,6 +3372,374 @@ async function exportExcel(kind, btn) {
   }
 }
 
+/* ---------- aba Calendário: cronograma de leitura (14/12/2026) ----------
+   Painel exclusivo dentro do Gestor para o cronograma de leitura:
+   calendário do ano inteiro (data + dia da semana), quem está na
+   leitura em cada dia (quantas matrículas, roteiros, localidade) e
+   quem fica fora da programação de produção naquele dia.
+   O cronograma entra por Excel ou foto, sempre com prévia para
+   conferir antes de gravar (salvarLeitura substitui as datas do
+   arquivo e mantém as outras). */
+var LEITURA = [];
+var calMes = null; /* {ano, mes} exibido */
+var calDiaSel = null; /* "yyyy-mm-dd" */
+var leituraPrevia = null; /* linhas lidas do arquivo/foto aguardando confirmação */
+var DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+var DIAS_SEMANA_CURTO = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+var MESES_NOME = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+var MESES_SIGLA = { JAN: 0, FEV: 1, MAR: 2, ABR: 3, MAI: 4, JUN: 5, JUL: 6, AGO: 7, SET: 8, OUT: 9, NOV: 10, DEZ: 11 };
+
+function dataISO(ano, mes, dia) {
+  return ano + "-" + String(mes + 1).padStart(2, "0") + "-" + String(dia).padStart(2, "0");
+}
+function leituraDoDia(iso) {
+  return LEITURA.filter(function (l) { return l.data === iso; });
+}
+/* Equipes (do cadastro) que estão na leitura numa data: casa pelo nome
+   da pessoa, sem acento/caixa. Devolve {codigoEquipe: totalMatriculas}. */
+function equipesNaLeitura(iso) {
+  var mapa = {};
+  leituraDoDia(iso).forEach(function (l) {
+    var nome = normKey(l.leiturista);
+    equipesCadastro.forEach(function (e) {
+      if (normKey(e.nome) === nome || normKey(e.nome).indexOf(nome) === 0 || nome.indexOf(normKey(e.nome)) === 0) {
+        mapa[e.codigo] = (mapa[e.codigo] || 0) + (Number(l.matriculas) || 0);
+      }
+    });
+  });
+  return mapa;
+}
+function feriadosBR(ano) {
+  var f = {};
+  function add(mes, dia, nome) { f[dataISO(ano, mes, dia)] = nome; }
+  add(0, 1, "Confraternização Universal");
+  add(3, 21, "Tiradentes");
+  add(4, 1, "Dia do Trabalho");
+  add(8, 7, "Independência");
+  add(9, 12, "Nossa Senhora Aparecida");
+  add(10, 2, "Finados");
+  add(10, 15, "Proclamação da República");
+  add(10, 20, "Consciência Negra");
+  add(11, 25, "Natal");
+  /* Páscoa (computus) -> Carnaval, Sexta-feira Santa, Corpus Christi */
+  var a = ano % 19, b = Math.floor(ano / 100), c = ano % 100;
+  var d = Math.floor(b / 4), e = b % 4, g = Math.floor((b + 8) / 25);
+  var h = (19 * a + b - d - Math.floor((b - g + 1) / 3) + 15) % 30;
+  var i = Math.floor(c / 4), k = c % 4;
+  var l = (32 + 2 * e + 2 * i - h - k) % 7;
+  var m = Math.floor((a + 11 * h + 22 * l) / 451);
+  var mesPascoa = Math.floor((h + l - 7 * m + 114) / 31) - 1;
+  var diaPascoa = ((h + l - 7 * m + 114) % 31) + 1;
+  var pascoa = new Date(ano, mesPascoa, diaPascoa);
+  function desloca(dias, nome) {
+    var dt = new Date(pascoa.getTime() + dias * 86400000);
+    f[dataISO(dt.getFullYear(), dt.getMonth(), dt.getDate())] = nome;
+  }
+  desloca(-48, "Carnaval");
+  desloca(-47, "Carnaval");
+  desloca(-2, "Sexta-feira Santa");
+  desloca(60, "Corpus Christi");
+  return f;
+}
+function nomeCurtoPessoa(nome) {
+  var partes = String(nome || "").trim().split(/\s+/);
+  if (partes.length <= 2) return partes.join(" ");
+  return partes[0] + " " + partes[partes.length - 1];
+}
+function renderCalendario(now) {
+  var box = $("viewMainCalendario");
+  if (!box) return;
+  var hoje = new Date(now);
+  if (!calMes) calMes = { ano: hoje.getFullYear(), mes: hoje.getMonth() };
+  if (!calDiaSel) calDiaSel = dataISO(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  var ano = calMes.ano, mes = calMes.mes;
+  var feriados = feriadosBR(ano);
+  var primeiro = new Date(ano, mes, 1);
+  var diasNoMes = new Date(ano, mes + 1, 0).getDate();
+  var inicioGrade = (primeiro.getDay() + 6) % 7; /* segunda = 0 */
+  var totalLeiturasMes = LEITURA.filter(function (l) {
+    return l.data.slice(0, 7) === ano + "-" + String(mes + 1).padStart(2, "0");
+  }).length;
+  var html = '<header class="view-head"><p class="day">' + esc(dayFmt.format(hoje)) + "</p>" +
+    "<h1>Calendário de leitura</h1>" +
+    '<p class="vsub">Quem está na leitura em cada dia fica fora da programação dos serviços de produção. ' +
+    (LEITURA.length
+      ? "Cronograma carregado: " + LEITURA.length + " linhas, de " + fmtDataCurta(LEITURA[0].data) + " a " + fmtDataCurta(LEITURA[LEITURA.length - 1].data) + "."
+      : "Nenhum cronograma carregado ainda — suba o Excel ou a foto abaixo.") + "</p></header>";
+
+  html += '<div class="cal-nav">' +
+    '<button type="button" class="back-btn" data-cal-nav="-12" aria-label="Ano anterior">« ' + (ano - 1) + "</button>" +
+    '<button type="button" class="back-btn" data-cal-nav="-1" aria-label="Mês anterior">‹</button>' +
+    '<strong class="cal-mes">' + MESES_NOME[mes] + " de " + ano + "</strong>" +
+    '<button type="button" class="back-btn" data-cal-nav="1" aria-label="Próximo mês">›</button>' +
+    '<button type="button" class="back-btn" data-cal-nav="12" aria-label="Próximo ano">' + (ano + 1) + " »</button>" +
+    '<button type="button" class="back-btn" data-cal-hoje>Hoje</button></div>';
+
+  html += '<div class="cal-grade" role="grid" aria-label="Calendário de ' + MESES_NOME[mes] + " de " + ano + '">';
+  ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"].forEach(function (d) {
+    html += '<div class="cal-cab">' + d + "</div>";
+  });
+  for (var v = 0; v < inicioGrade; v++) html += '<div class="cal-dia vazio"></div>';
+  for (var dia = 1; dia <= diasNoMes; dia++) {
+    var iso = dataISO(ano, mes, dia);
+    var dt = new Date(ano, mes, dia);
+    var linhas = leituraDoDia(iso);
+    var pessoas = {};
+    linhas.forEach(function (l) { pessoas[l.leiturista] = (pessoas[l.leiturista] || 0) + (Number(l.matriculas) || 0); });
+    var nomes = Object.keys(pessoas);
+    var ehHoje = iso === dataISO(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    var fimSemana = dt.getDay() === 0 || dt.getDay() === 6;
+    html += '<button type="button" class="cal-dia' + (ehHoje ? " hoje" : "") +
+      (fimSemana ? " fds" : "") + (iso === calDiaSel ? " sel" : "") +
+      (linhas.length ? " com-leitura" : "") + '" data-cal-dia="' + iso + '"' +
+      ' aria-label="' + dia + " de " + MESES_NOME[mes] + ", " + DIAS_SEMANA[dt.getDay()] +
+      (nomes.length ? ", na leitura: " + esc(nomes.join(", ")) : ", ninguém na leitura") + '">' +
+      '<span class="cal-num">' + dia + '</span>' +
+      '<span class="cal-semana">' + DIAS_SEMANA[dt.getDay()] + "</span>" +
+      (feriados[iso] ? '<span class="cal-feriado">' + esc(feriados[iso]) + "</span>" : "") +
+      nomes.map(function (n) {
+        return '<span class="cal-pessoa">' + esc(nomeCurtoPessoa(n)) +
+          (pessoas[n] ? ' <b>' + pessoas[n] + "</b>" : "") + "</span>";
+      }).join("") +
+      "</button>";
+  }
+  html += "</div>";
+  if (!totalLeiturasMes) {
+    html += '<p class="tab-note">Nenhuma leitura lançada em ' + MESES_NOME[mes] + " de " + ano + ".</p>";
+  }
+
+  /* detalhe do dia selecionado */
+  var sel = calDiaSel.split("-");
+  var dtSel = new Date(Number(sel[0]), Number(sel[1]) - 1, Number(sel[2]));
+  var linhasSel = leituraDoDia(calDiaSel);
+  html += '<section class="chart-card" style="margin-top:1rem" aria-label="Leitura do dia selecionado">' +
+    "<h2>" + Number(sel[2]) + " de " + MESES_NOME[Number(sel[1]) - 1] + " de " + sel[0] +
+    " (" + DIAS_SEMANA[dtSel.getDay()] + ")</h2>";
+  if (feriados[calDiaSel]) html += '<p class="csub">Feriado: ' + esc(feriados[calDiaSel]) + ".</p>";
+  if (!linhasSel.length) {
+    html += '<p class="csub">Ninguém na leitura neste dia — todas as equipes disponíveis para a produção.</p>';
+  } else {
+    var porPessoa = {};
+    linhasSel.forEach(function (l) {
+      if (!porPessoa[l.leiturista]) porPessoa[l.leiturista] = { total: 0, linhas: [] };
+      porPessoa[l.leiturista].total += Number(l.matriculas) || 0;
+      porPessoa[l.leiturista].linhas.push(l);
+    });
+    html += '<p class="csub">Na leitura (fora da programação de produção):</p><ul class="sum-list">' +
+      Object.keys(porPessoa).sort().map(function (nome) {
+        var p = porPessoa[nome];
+        var detalhe = p.linhas.map(function (l) {
+          return esc(l.nomeLocalidade ? soften(l.nomeLocalidade) : locLabel(l.localidade)) +
+            " (" + esc(l.localidade) + ") setor " + esc(l.setor) +
+            " · roteiros " + esc(l.roteiros) +
+            (l.matriculas ? " · " + l.matriculas + " matrículas" : "");
+        }).join("<br>");
+        return '<li><span class="sn">' + esc(nome) + "</span>" +
+          '<span class="sv"><b>' + p.total + " matrículas</b><br>" + detalhe + "</span></li>";
+      }).join("") + "</ul>";
+    var naLeitura = equipesNaLeitura(calDiaSel);
+    var livres = equipesCadastro.filter(function (e) { return !naLeitura[e.codigo]; });
+    html += '<p class="csub" style="margin-top:.75rem">Disponíveis para produção neste dia: ' +
+      esc(livres.map(function (e) { return e.codigo; }).join(", ") || "nenhuma equipe do cadastro") + ".</p>";
+  }
+  html += "</section>";
+
+  /* subir cronograma */
+  if (canManageUsers()) {
+    html += '<section class="chart-card" style="margin-top:1rem" aria-label="Subir cronograma de leitura">' +
+      "<h2>Subir cronograma de leitura</h2>" +
+      '<p class="csub">Excel ou foto do cronograma (aquele com Grupo, Leiturista, Localidade, Setor, Roteiros e N. de Matrículas). ' +
+      "O sistema lê, mostra a prévia para você conferir e só grava depois da sua confirmação. " +
+      "As datas que vierem no arquivo substituem as que já estavam; as outras datas ficam.</p>" +
+      '<div class="cfg-form"><div class="fgrid">' +
+      '<div><label for="leituraAno">Ano do cronograma</label>' +
+      '<input id="leituraAno" type="number" inputmode="numeric" value="' + hoje.getFullYear() + '" /></div>' +
+      '<div><label for="leituraArquivo">Arquivo Excel ou foto</label>' +
+      '<input id="leituraArquivo" type="file" accept=".xlsx,.xls,.csv,image/*" /></div>' +
+      "</div></div>" +
+      '<p class="cfg-status" id="leituraStatus" role="status"></p>' +
+      '<div id="leituraPreviaBox"></div></section>';
+  }
+  box.innerHTML = html;
+  if (leituraPrevia) renderLeituraPrevia();
+}
+function fmtDataCurta(iso) {
+  var p = String(iso).split("-");
+  if (p.length !== 3) return iso;
+  var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  return p[2] + "/" + p[1] + "/" + p[0] + " (" + DIAS_SEMANA_CURTO[dt.getDay()] + ")";
+}
+/* ---------- leitura do arquivo (Excel/CSV) ---------- */
+function parseCronogramaLinhas(rows, ano) {
+  var out = [], dataAtual = null, ultimoLeiturista = null, ultimoCodigo = "", ultimoGrupo = "";
+  rows.forEach(function (row) {
+    var celulas = row.map(function (c) { return c == null ? "" : String(c).trim(); });
+    var junto = celulas.join(" ");
+    var mData = junto.match(/(\d{1,2})\s*\/\s*(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\b/i);
+    if (mData && !/leiturista/i.test(junto)) {
+      dataAtual = dataISO(ano, MESES_SIGLA[mData[2].toUpperCase()], Number(mData[1]));
+      ultimoLeiturista = null;
+      return;
+    }
+    if (!dataAtual) return;
+    if (/grupo/i.test(celulas[0] || "") && /leiturista/i.test(junto)) return;
+    /* colunas: Grupo | Leiturista | Localidade | Setor | Roteiros | Matrículas | Dias | Nome */
+    var grupo = celulas[0] || ultimoGrupo;
+    var leitTxt = celulas[1] || "";
+    var codigo = ultimoCodigo, nome = ultimoLeiturista;
+    var mLeit = leitTxt.match(/^\(?\d+\)?\s*-\s*(.+)$/);
+    if (mLeit) {
+      codigo = (leitTxt.match(/\d+/) || [""])[0];
+      nome = mLeit[1].trim();
+      ultimoCodigo = codigo; ultimoLeiturista = nome;
+    } else if (leitTxt && !/^\d+$/.test(leitTxt)) {
+      nome = leitTxt; ultimoLeiturista = nome;
+    }
+    if (grupo) ultimoGrupo = grupo;
+    var localidade = (celulas[2] || "").replace(/\D/g, "");
+    if (!nome || !localidade) return;
+    var roteiros = celulas[4] || "";
+    var matriculas = parseInt(String(celulas[5] || "").replace(/\D/g, ""), 10);
+    if (roteiros === "-" && isNaN(matriculas)) return; /* linha de folga/sem leitura */
+    out.push({
+      data: dataAtual,
+      grupo: grupo,
+      codigo: codigo,
+      leiturista: nome,
+      localidade: localidade,
+      setor: celulas[3] || "",
+      roteiros: roteiros,
+      matriculas: isNaN(matriculas) ? 0 : matriculas,
+      diasConsumo: parseInt(String(celulas[6] || "").replace(/\D/g, ""), 10) || 0,
+      nomeLocalidade: celulas[7] || ""
+    });
+  });
+  return out;
+}
+function renderLeituraPrevia() {
+  var box = $("leituraPreviaBox");
+  if (!box || !leituraPrevia) return;
+  var datas = {};
+  leituraPrevia.forEach(function (l) { datas[l.data] = true; });
+  var listaDatas = Object.keys(datas).sort();
+  box.innerHTML = '<p class="csub" style="margin-top:.75rem"><strong>Prévia:</strong> ' +
+    leituraPrevia.length + " linhas em " + listaDatas.length + " dia(s): " +
+    esc(listaDatas.map(fmtDataCurta).join(", ")) +
+    ". Confira abaixo — se estiver certo, toque em Gravar cronograma.</p>" +
+    '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Leiturista</th>' +
+    "<th>Localidade</th><th>Setor</th><th>Roteiros</th><th>Matrículas</th></tr></thead><tbody>" +
+    leituraPrevia.map(function (l) {
+      return "<tr><td>" + esc(fmtDataCurta(l.data)) + "</td><td>" + esc(l.leiturista) + "</td>" +
+        "<td>" + esc(l.nomeLocalidade ? soften(l.nomeLocalidade) + " (" + l.localidade + ")" : l.localidade) + "</td>" +
+        "<td>" + esc(l.setor) + "</td><td>" + esc(l.roteiros) + "</td>" +
+        "<td>" + (l.matriculas || "—") + "</td></tr>";
+    }).join("") + "</tbody></table></div>" +
+    '<div class="cfg-actions"><button type="button" class="cfg-primary" id="leituraGravar">Gravar cronograma</button>' +
+    '<button type="button" class="dev-btn" id="leituraCancelar">Descartar</button></div>';
+  $("leituraGravar").addEventListener("click", gravarLeitura);
+  $("leituraCancelar").addEventListener("click", function () {
+    leituraPrevia = null;
+    renderCalendario(Date.now());
+  });
+}
+function gravarLeitura() {
+  if (!leituraPrevia || !leituraPrevia.length) return;
+  var st = $("leituraStatus");
+  if (st) { st.textContent = "Gravando o cronograma…"; st.className = "cfg-status"; }
+  api("salvarLeitura", { linhas: leituraPrevia }).then(function (res) {
+    if (res && res.ok) {
+      leituraPrevia = null;
+      if (st) { st.textContent = "Cronograma gravado: " + res.gravadas + " linhas."; st.className = "cfg-status ok"; }
+      loadLiveData(true);
+    } else if (st) {
+      st.textContent = "Não foi possível gravar. " + (res && res.erro ? "(" + res.erro + ")" : "");
+      st.className = "cfg-status err";
+    }
+  }).catch(function () {
+    if (st) { st.textContent = "Não foi possível falar com o servidor."; st.className = "cfg-status err"; }
+  });
+}
+function tratarArquivoLeitura(file) {
+  var st = $("leituraStatus");
+  var ano = parseInt(($("leituraAno") || {}).value, 10) || new Date().getFullYear();
+  function falhar(msg) { if (st) { st.textContent = msg; st.className = "cfg-status err"; } }
+  if (/^image\//.test(file.type)) {
+    if (st) { st.textContent = "Lendo a foto… pode demorar um pouco na primeira vez."; st.className = "cfg-status"; }
+    carregarOCR().then(function () {
+      return Tesseract.recognize(file, "por");
+    }).then(function (res) {
+      var texto = (res && res.data && res.data.text) || "";
+      var linhas = parseCronogramaTexto(texto, ano);
+      if (!linhas.length) {
+        falhar("Não consegui entender a foto. Tente uma foto mais nítida, o arquivo Excel, ou mande a foto para o Jarvis no WhatsApp que ele lança para você.");
+        return;
+      }
+      leituraPrevia = linhas;
+      if (st) { st.textContent = "Foto lida. Confira a prévia com atenção — foto pode trocar números."; st.className = "cfg-status ok"; }
+      renderLeituraPrevia();
+    }).catch(function () {
+      falhar("Não consegui ler a foto aqui. Tente o arquivo Excel ou mande a foto para o Jarvis no WhatsApp.");
+    });
+    return;
+  }
+  if (typeof XLSX === "undefined") { falhar("A biblioteca de Excel não carregou. Verifique a conexão."); return; }
+  if (st) { st.textContent = "Lendo o arquivo…"; st.className = "cfg-status"; }
+  file.arrayBuffer().then(function (buf) {
+    var wb = XLSX.read(buf, { type: "array" });
+    var todas = [];
+    wb.SheetNames.forEach(function (nm) {
+      var rows = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: "" });
+      todas = todas.concat(parseCronogramaLinhas(rows, ano));
+    });
+    if (!todas.length) {
+      falhar("Não achei o cronograma nesse arquivo. Confira se é a planilha com Grupo, Leiturista, Localidade, Setor e Roteiros.");
+      return;
+    }
+    leituraPrevia = todas;
+    if (st) { st.textContent = "Arquivo lido. Confira a prévia antes de gravar."; st.className = "cfg-status ok"; }
+    renderLeituraPrevia();
+  }).catch(function () { falhar("Não consegui abrir esse arquivo."); });
+}
+function carregarOCR() {
+  if (typeof Tesseract !== "undefined") return Promise.resolve();
+  return new Promise(function (resolve, reject) {
+    var s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+/* Texto da foto (OCR): procura a data e as linhas com leiturista. */
+function parseCronogramaTexto(texto, ano) {
+  var rows = String(texto || "").split(/\n/).map(function (linha) {
+    return linha.split(/\s{2,}|\t/).map(function (c) { return c.trim(); }).filter(Boolean);
+  }).filter(function (r) { return r.length; });
+  return parseCronogramaLinhas(rows, ano);
+}
+document.addEventListener("click", function (e) {
+  var nav = e.target && e.target.closest ? e.target.closest("[data-cal-nav],[data-cal-dia],[data-cal-hoje]") : null;
+  if (!nav) return;
+  if (nav.hasAttribute("data-cal-hoje")) {
+    var hoje = new Date();
+    calMes = { ano: hoje.getFullYear(), mes: hoje.getMonth() };
+    calDiaSel = dataISO(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  } else if (nav.hasAttribute("data-cal-dia")) {
+    calDiaSel = nav.getAttribute("data-cal-dia");
+  } else {
+    var passo = Number(nav.getAttribute("data-cal-nav")) || 0;
+    var base = new Date(calMes.ano, calMes.mes + passo, 1);
+    calMes = { ano: base.getFullYear(), mes: base.getMonth() };
+  }
+  renderCalendario(Date.now());
+});
+document.addEventListener("change", function (e) {
+  if (e.target && e.target.id === "leituraArquivo" && e.target.files && e.target.files[0]) {
+    tratarArquivoLeitura(e.target.files[0]);
+  }
+});
+
 /* ---------- roteiros ---------- */
 function parseEndereco(endereco) {
   if (!endereco) return { rua: "Endereço não informado", numero: null };
@@ -3352,6 +3757,7 @@ function parseEndereco(endereco) {
 function emptyRotCounts() { return { abertas: 0, vencidas: 0, hoje: 0, prazo: 0, concluidas: 0, total: 0 }; }
 function addRotCount(c, s, now) {
   var st = statusOf(s, now);
+  if (st === "concluida" && !concluidaHoje(s, now)) return;
   c.total++;
   if (st === "concluida") { c.concluidas++; return; }
   c.abertas++;
@@ -3567,14 +3973,7 @@ function openProgramar(ssList, titulo) {
   if (temCorte) {
     aviso.textContent = "Tem corte no meio: pela regra do contrato, não pode cortar na sexta-feira nem na véspera de feriado.";
   }
-  var sel = $("progEquipe");
-  var equipes = equipesCadastro.slice().sort(function (a, b) {
-    return String(a.nome).localeCompare(String(b.nome), "pt-BR");
-  });
-  sel.innerHTML = '<option value="">Escolha a equipe…</option>' + equipes.map(function (e) {
-    var v = e.codigo + " - " + e.nome;
-    return '<option value="' + esc(v) + '">' + esc(v) + "</option>";
-  }).join("");
+  preencherEquipesProgramar();
   try {
     var ultima = localStorage.getItem("gestor-ultima-equipe");
     if (ultima) sel.value = ultima;
@@ -3583,10 +3982,39 @@ function openProgramar(ssList, titulo) {
   $("progData").value = hoje.getFullYear() + "-" +
     String(hoje.getMonth() + 1).padStart(2, "0") + "-" +
     String(hoje.getDate()).padStart(2, "0");
+  preencherEquipesProgramar();
   $("progStatus").textContent = "";
   $("progStatus").className = "dev-status";
   $("progOverlay").hidden = false;
   sel.focus();
+}
+function preencherEquipesProgramar() {
+  var sel = $("progEquipe");
+  var atual = sel.value;
+  var dataSel = $("progData").value;
+  var naLeitura = dataSel ? equipesNaLeitura(dataSel) : {};
+  var equipes = equipesCadastro.slice().sort(function (a, b) {
+    var la = naLeitura[a.codigo] != null ? 1 : 0;
+    var lb = naLeitura[b.codigo] != null ? 1 : 0;
+    return la - lb || String(a.nome).localeCompare(String(b.nome), "pt-BR");
+  });
+  sel.innerHTML = '<option value="">Escolha a equipe…</option>' + equipes.map(function (e) {
+    var v = e.codigo + " - " + e.nome;
+    var rotulo = v + (naLeitura[e.codigo] != null
+      ? " — NA LEITURA neste dia (" + naLeitura[e.codigo] + " matrículas)"
+      : "");
+    return '<option value="' + esc(v) + '">' + esc(rotulo) + "</option>";
+  }).join("");
+  if (atual) sel.value = atual;
+  var avisoLeitura = $("progAvisoLeitura");
+  if (avisoLeitura) {
+    var qtd = Object.keys(naLeitura).length;
+    avisoLeitura.hidden = !qtd;
+    if (qtd) {
+      avisoLeitura.textContent = "Na leitura neste dia (fora da produção): " +
+        Object.keys(naLeitura).sort().join(", ") + ". Veja o Calendário.";
+    }
+  }
 }
 function closeProgramar() {
   $("progOverlay").hidden = true;
@@ -3725,7 +4153,7 @@ function renderRoteiros(now) {
   }
   var rows = visibleServices().filter(function (s) { return (s.el || "__sem") === selEl.key && (s.loc || "__sem") === selLoc.key; });
   var open = rows.filter(function (s) { return !s.done; });
-  var done = rows.filter(function (s) { return !!s.done; }).sort(function (a, b) { return b.done - a.done; });
+  var done = rows.filter(function (s) { return concluidaHoje(s, now); }).sort(function (a, b) { return b.done - a.done; });
   var byStreet = {}, streetOrder = [];
   open.forEach(function (s) {
     var parsed = parseEndereco(s.end);
@@ -4053,6 +4481,7 @@ function openServiceForm(ss) {
 }
 document.addEventListener("change", function (e) {
   if (e.target && e.target.id === "fLoc") fillBairroOptions(e.target.value);
+  if (e.target && e.target.id === "progData") preencherEquipesProgramar();
 });
 function closeServiceForm() {
   $("editOverlay").hidden = true;
@@ -4423,7 +4852,7 @@ function renderAcessos(now) {
     recentes.slice(0, 50).forEach(function (a) {
       var at = acessoQuando(a);
       var isOnline = at != null && at <= now + 60000 && now - at <= ACCESS_ONLINE_MS;
-      var who = a.login || a.usuario || a.nome || "—";
+      var who = a.nome && a.login ? a.nome + " (" + a.login + ")" : (a.nome || a.login || a.usuario || "não registrado (acesso antigo)");
       var dev = a.aparelho || a.dispositivo || deviceLabel(a.ua || a.userAgent || "");
       var ref = a.origem || a.ref || a.referencia || "Acesso direto";
       html += "<li>";
