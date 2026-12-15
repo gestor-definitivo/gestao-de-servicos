@@ -1218,6 +1218,16 @@
       <p class="cfg-status" id="cutRulesStatus" role="status"></p>
     </section>
 
+    <section aria-label="SS ignoradas" class="config-section" id="ssIgnoradasSection" hidden>
+      <h2>SS ignoradas</h2>
+      <p class="config-desc">Memória de exclusão: SS excluída de propósito (por exemplo, corte devolvido pelo faturamento) entra nesta lista e não volta nas próximas subidas de planilha, nem de pendentes nem de executados. A prévia mostra quantas SS ignoradas não entraram. Só o Titular limpa a lista — ao limpar, essas SS podem voltar se ainda estiverem no arquivo do SCI.</p>
+      <div id="ssIgnoradasList"><p style="color:var(--dim)">Carregando…</p></div>
+      <div class="cfg-actions">
+        <button type="button" class="cfg-secondary danger" id="ssIgnoradasLimparBtn">Limpar lista de SS ignoradas</button>
+      </div>
+      <p class="cfg-status" id="ssIgnoradasStatus" role="status"></p>
+    </section>
+
     <section aria-label="Sessão" class="config-section">
       <h2>Sessão</h2>
       <p class="config-desc" id="sessionDesc">Você está logado neste aparelho. Ao fechar a aba, a sessão termina.</p>
@@ -1725,6 +1735,7 @@ var loadInFlight = false;
 var monitoramento = null;
 var regrasCorte = { sextaAtivaPorEl: [], avisos: [] };
 var elLotes = [];
+var ssIgnoradas = []; /* memória de exclusão: SS que não voltam na importação */
 var acessosData = null;
 var usuariosData = null;
 var resumoBancoData = null;
@@ -1867,13 +1878,26 @@ function toLocalInput(ms) {
   var d = new Date(ms);
   return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + "T" + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
 }
+function serialParaMs(n) {
+  /* Número serial de Excel/Google Sheets (dias desde 30/12/1899,
+     fração = hora no relógio da Bahia, UTC-3 fixo). Ex.: 46366.619
+     = 10/12/2026 às 14:51. Faixa 20000–80000 para não confundir com
+     timestamp em milissegundos nem com outro número qualquer. */
+  if (typeof n !== "number" || !isFinite(n) || n < 20000 || n > 80000) return null;
+  return Math.round((n - 25569) * 86400000) + 3 * 3600000;
+}
 function parseDateValue(v) {
-  /* Lê datas no horário da Bahia: dd/mm/aaaa [hh:mm], ISO ou Date. */
+  /* Lê datas no horário da Bahia: dd/mm/aaaa [hh:mm], ISO, Date ou
+     número serial de Excel/Sheets (número ou texto numérico). */
   if (v == null || v === "") return null;
   if (v instanceof Date) return isNaN(v.getTime()) ? null : v.getTime();
-  if (typeof v === "number") return v;
+  if (typeof v === "number") {
+    var serial = serialParaMs(v);
+    return serial != null ? serial : v;
+  }
   var s = String(v).trim();
   if (!s) return null;
+  if (/^\d+(\.\d+)?$/.test(s)) return serialParaMs(parseFloat(s));
   s = s.replace(/\s+às\s+/i, " ");
   var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
   if (m) {
@@ -2175,6 +2199,7 @@ function applyPayload(payload, opts) {
   });
   if (Array.isArray(payload.leitura)) LEITURA = payload.leitura;
   if (payload.regrasCorte) regrasCorte = payload.regrasCorte;
+  if (Array.isArray(payload.ssIgnoradas)) ssIgnoradas = payload.ssIgnoradas.map(function (x) { return String(x); });
   if (payload.monitoramento) monitoramento = payload.monitoramento;
   dataLoaded = true;
   lastLoadOk = true;
@@ -2187,7 +2212,7 @@ function applyPayload(payload, opts) {
   render();
   updateLiveStatus();
   renderMonitor();
-  if (canManageConfig()) { loadElLotes(); loadCutRules(); }
+  if (canManageConfig()) { loadElLotes(); loadCutRules(); loadSsIgnoradas(); }
   if (canSeeAcessos() && state.view === "acessos") loadAcessos();
   if (canManageUsers() && state.view === "seguranca") loadUsuarios();
 }
@@ -2667,6 +2692,7 @@ function syncControls() {
   $("cutRulesSection").hidden = !canManageConfig();
   $("prazosSection").hidden = !canManageConfig();
   $("equipesSection").hidden = !canManageConfig();
+  $("ssIgnoradasSection").hidden = !canManageConfig();
   if (window.renderEquipesEditor) { try { window.renderEquipesEditor(); } catch (e) {} }
   var dl = $("equipesDatalist");
   if (dl) dl.innerHTML = equipesCadastro.map(function (e) { return '<option value="' + esc(e.codigo) + '" label="' + esc(e.nome) + '"></option>'; }).join("");
@@ -5479,6 +5505,62 @@ function addAviso() {
   if (st) { st.textContent = "Aviso adicionado à lista. Toque em “Salvar regras de corte” para valer."; st.className = "cfg-status"; }
 }
 
+
+/* ---------- Configurações: SS ignoradas (memória de exclusão) ---------- */
+function loadSsIgnoradas() {
+  if (!canManageConfig()) return;
+  api("listarSsIgnoradas", {}).then(function (res) {
+    if (res && res.ok) {
+      ssIgnoradas = (res.ssIgnoradas || []).map(function (item) {
+        return String(typeof item === "string" ? item : item.ss);
+      });
+      paintSsIgnoradas(res.ssIgnoradas || []);
+    }
+  }).catch(function () {});
+}
+function paintSsIgnoradas(lista) {
+  var box = $("ssIgnoradasList");
+  if (!box) return;
+  var itens = Array.isArray(lista) ? lista : ssIgnoradas;
+  if (!itens.length) {
+    box.innerHTML = '<p style="color:var(--dim)">Nenhuma SS ignorada. Ao excluir uma SS concluída, ela entra nesta lista e não volta nas próximas subidas.</p>';
+    return;
+  }
+  var mostradas = itens.slice(0, 50).map(function (item) {
+    var ss = typeof item === "string" ? item : item.ss;
+    var quando = typeof item === "string" ? "" : item.quando;
+    var ms = quando ? parseDateValue(quando) : null;
+    return "SS " + esc(ss) + (ms != null ? " · excluída em " + esc(fmtDateOnly(ms)) : "");
+  }).join("<br>");
+  box.innerHTML = '<p style="margin:0 0 .4rem"><strong>' + itens.length + " SS ignorada(s)</strong> — não entram nas subidas de planilha.</p>" +
+    '<p style="margin:0;font-size:.875rem;color:var(--dim)">' + mostradas +
+    (itens.length > 50 ? "<br>+ " + (itens.length - 50) + " na lista (mostrando 50)." : "") + "</p>";
+}
+function limparSsIgnoradas() {
+  var st = $("ssIgnoradasStatus");
+  if (!ssIgnoradas.length) {
+    if (st) { st.textContent = "A lista já está vazia."; st.className = "cfg-status"; }
+    return;
+  }
+  showConfirm({
+    title: "Limpar a lista de SS ignoradas?",
+    text: "As " + ssIgnoradas.length + " SS da lista poderão voltar nas próximas subidas de planilha, se ainda estiverem no arquivo do SCI. Use só se a exclusão não vale mais.",
+    detail: ssIgnoradas.length + " SS ignorada(s) serão liberadas.",
+    confirmLabel: "Limpar lista",
+    onYes: function () {
+      if (st) { st.textContent = "Limpando…"; st.className = "cfg-status"; }
+      api("limparSsIgnoradas", { confirmar: true }).then(function (res) {
+        if (res && res.ok) {
+          ssIgnoradas = [];
+          paintSsIgnoradas([]);
+          if (st) { st.textContent = "Lista limpa: " + (res.limpas || 0) + " SS liberada(s)."; st.className = "cfg-status ok"; }
+        } else if (st) { st.textContent = "Não foi possível limpar. " + (res && res.erro ? "(" + res.erro + ")" : ""); st.className = "cfg-status err"; }
+      }).catch(function () {
+        if (st) { st.textContent = "Não foi possível falar com o servidor. Verifique a conexão e tente de novo."; st.className = "cfg-status err"; }
+      });
+    }
+  });
+}
 /* ---------- importação e estratificada: leitura de linhas ---------- */
 var IMPORT_ALIASES = {
   ss: ["ss", "os", "ordem", "ordem de servico", "ordem de servico ss", "n ss", "numero ss", "numero da ss"],
@@ -5823,29 +5905,111 @@ function rowsToExecutados(rows) {
   }
   return { linhas: linhas, recusadas: recusadas };
 }
+
+/* ---------- prévia por EL + SS ignoradas (15/12/2026) ---------- */
+function ssIgnoradaPainel(ss) {
+  return (ssIgnoradas || []).indexOf(String(ss)) >= 0;
+}
+function tipoTemPrazoPainel(tipo) {
+  var key = normKey(tipo);
+  if (!key) return false;
+  for (var i = 0; i < TYPES.length; i++) { if (normKey(TYPES[i].name) === key) return true; }
+  return false;
+}
+function elDaLinhaImport(linha, servico) {
+  if (servico && servico.el) return servico.el;
+  return elForLocCode(linha && linha.localidade) || "Sem EL";
+}
+function resumoPorElLocal(itens) {
+  var ordem = ["Capim Grosso", "Mairi", "Quixabeira", "Várzea do Poço", "Sem EL"];
+  var mapa = {};
+  ordem.forEach(function (el) {
+    mapa[el] = { el: el, novas: 0, atualizadas: 0, concluidas: 0, ignoradas: 0, revisao: 0, voltam: 0 };
+  });
+  (itens || []).forEach(function (item) {
+    var el = item && item.el ? String(item.el) : "Sem EL";
+    if (!mapa[el]) {
+      mapa[el] = { el: el, novas: 0, atualizadas: 0, concluidas: 0, ignoradas: 0, revisao: 0, voltam: 0 };
+      ordem.push(el);
+    }
+    if (mapa[el][item.categoria] != null) mapa[el][item.categoria]++;
+  });
+  return ordem.map(function (el) { return mapa[el]; });
+}
+function previewPorElHTML(porEl) {
+  if (!porEl || !porEl.length) return "";
+  var temVoltam = porEl.some(function (g) { return g.voltam > 0; });
+  var html = '<h4 style="margin:1rem 0 .3rem;font-size:.95rem">Totais por EL — confira contra o SCI/Digiteam</h4>';
+  html += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>EL</th><th>Novas</th><th>Atualizadas</th><th>Concluídas</th>' +
+    (temVoltam ? "<th>Voltam</th>" : "") + "<th>Ignoradas</th><th>Revisão</th></tr></thead><tbody>";
+  html += porEl.map(function (g) {
+    return "<tr><td>" + esc(g.el === "Sem EL" ? "Sem EL" : "EL " + g.el) + "</td><td>" + (g.novas || 0) +
+      "</td><td>" + (g.atualizadas || 0) + "</td><td>" + (g.concluidas || 0) + "</td>" +
+      (temVoltam ? "<td>" + (g.voltam || 0) + "</td>" : "") +
+      "<td>" + (g.ignoradas || 0) + "</td><td>" + (g.revisao || 0) + "</td></tr>";
+  }).join("");
+  html += "</tbody></table></div>";
+  return html;
+}
+function ignoradasPreviewHTML(n) {
+  if (!n) return "";
+  return '<p style="margin:.5rem 0 0;font-size:.875rem;color:var(--warn);font-weight:600">' +
+    n + " SS ignorada(s) não entraram (memória de exclusão — SS excluída de propósito não volta na subida).</p>";
+}
+
+function categorizarExecutados(parsed) {
+  var porSS = {};
+  SERVICES.forEach(function (s) { porSS[s.os] = s; });
+  var concluir = [], ja = [], novas = [], revisao = [], ignoradas = [], itensPorEl = [];
+  parsed.linhas.forEach(function (l) {
+    var s = porSS[l.ss];
+    if (ssIgnoradaPainel(l.ss)) {
+      ignoradas.push(l);
+      itensPorEl.push({ el: elDaLinhaImport(l, s), categoria: "ignoradas" });
+    } else if (!s) {
+      /* SS nova de executado só entra com tipo traduzido e prazo
+         confirmado e localidade do Lote IV; o resto vai para
+         revisão, sem prazo genérico (igual aos pendentes). */
+      var cod = digitsOnly(l.localidade);
+      if (tipoTemPrazoPainel(l.tipo) && cod && LOTE_IV_CODES.indexOf(cod) >= 0) {
+        novas.push(l);
+        itensPorEl.push({ el: elDaLinhaImport(l, null), categoria: "novas" });
+      } else {
+        revisao.push(l);
+        itensPorEl.push({ el: elDaLinhaImport(l, null), categoria: "revisao" });
+      }
+    } else if (s.done) {
+      ja.push(l);
+      itensPorEl.push({ el: elDaLinhaImport(l, s), categoria: "atualizadas" });
+    } else {
+      concluir.push(l);
+      itensPorEl.push({ el: elDaLinhaImport(l, s), categoria: "concluidas" });
+    }
+  });
+  return { concluir: concluir, ja: ja, novas: novas, revisao: revisao,
+    ignoradas: ignoradas, porEl: resumoPorElLocal(itensPorEl) };
+}
 function executadosPreviewHTML(parsed) {
   var porSS = {};
   SERVICES.forEach(function (s) { porSS[s.os] = s; });
-  var concluir = [], ja = [], novas = [];
-  parsed.linhas.forEach(function (l) {
-    var s = porSS[l.ss];
-    if (!s) novas.push(l);
-    else if (s.done) ja.push(l);
-    else concluir.push(l);
-  });
+  var cat = categorizarExecutados(parsed);
   function fmtLinha(l) {
     var s = porSS[l.ss];
-    return "SS " + esc(l.ss) + " · " + esc((s && s.type) || l.tipo || "tipo não informado") +
+    return "SS " + esc(l.ss) + " · " + esc((s && s.tipo) || l.tipo || "tipo não informado") +
       (l.concluidaEm ? " · executada em " + esc(fmtDateTime(new Date(l.concluidaEm).getTime())) : " · sem data no arquivo (vale agora)") +
       (l.equipe ? " · " + esc(l.equipe) : "");
   }
-  var html = previewListHTML("SS abertas — serão concluídas", concluir, fmtLinha,
+  var html = previewPorElHTML(cat.porEl);
+  html += previewListHTML("SS abertas — serão concluídas", cat.concluir, fmtLinha,
     "Estão abertas no painel e vieram na planilha de executados.");
-  html += previewListHTML("SS que já estavam concluídas", ja, fmtLinha,
+  html += previewListHTML("SS que já estavam concluídas", cat.ja, fmtLinha,
     "O horário de conclusão delas passa a ser o Encerramento do arquivo.");
-  html += previewListHTML("SS que não estão no painel", novas, fmtLinha,
-    "Entram já concluídas, se tiverem tipo e localidade do Lote IV; as demais são recusadas.");
-  var naoExec = parsed.linhas.filter(function (l) { return l.naoExecutada; }).length;
+  html += previewListHTML("SS novas — entrarão já concluídas", cat.novas, fmtLinha,
+    "Não estão no painel, mas têm tipo com prazo confirmado e localidade do Lote IV.");
+  html += previewListHTML("SS em revisão — NÃO entrarão", cat.revisao, fmtLinha,
+    "Não estão no painel e o tipo não tem tradução/prazo confirmado (ou a localidade é de fora do Lote IV): ficam de fora, sem prazo genérico. Avise o prazo do tipo para incluir.");
+  html += ignoradasPreviewHTML(cat.ignoradas.length);
+  var naoExec = parsed.linhas.filter(function (l) { return l.naoExecutada && !ssIgnoradaPainel(l.ss); }).length;
   if (naoExec > 0) {
     html += '<p style="margin:.5rem 0 0;font-size:.875rem;color:var(--warn);font-weight:600">' +
       naoExec + " SS vieram como concluída NÃO executada — também serão marcadas como concluídas.</p>";
@@ -5886,7 +6050,7 @@ function limparUpload() {
   $("uploadFileName").textContent = "";
 }
 function estratPreviewHTML(res) {
-  var html = "";
+  var html = previewPorElHTML(res.porEl);
   html += previewListHTML("SS novas — serão inseridas", res.novas || [],
     function (r) { return "SS " + esc(r.ss || r) + (r.tipo ? " · " + esc(r.tipo) : "") + (r.tramitacao ? " · tramitação " + esc(fmtDateTime(parseDateValue(r.tramitacao))) : ""); },
     "SS que não estão no banco e entram agora.");
@@ -5899,6 +6063,7 @@ function estratPreviewHTML(res) {
   html += previewListHTML("SS que voltam — serão reabertas", res.voltam || [],
     function (s) { return "SS " + esc(s.ss || s) + (s.tipo ? " · " + esc(s.tipo) : ""); },
     "Estavam concluídas e voltaram a aparecer abertas na planilha nova.");
+  html += ignoradasPreviewHTML((res.ignoradas || []).length);
   if (res.atualizadas != null) html += '<p style="margin:1rem 0 0;font-size:.875rem"><strong>' + res.atualizadas + "</strong> SS atualizadas (mudou tramitação ou outro dado).</p>";
   if (res.recusadas != null) html += '<p style="margin:.25rem 0 0;font-size:.875rem;color:var(--danger);font-weight:600">' + res.recusadas + " linha(s) recusada(s).</p>";
   if (res.totalArquivo != null) html += '<p style="margin:.5rem 0 0;font-size:.875rem;color:var(--dim)">Arquivo: ' + res.totalArquivo + " SS · banco: " + (res.totalBanco != null ? res.totalBanco : "—") + " SS.</p>";
@@ -5951,7 +6116,18 @@ function doUploadPreview() {
       });
       return;
     }
-    prev.innerHTML = previewListHTML("SS prontas para importar (" + parsed.linhas.length + ")", parsed.linhas,
+    var porSSParcial = {};
+    SERVICES.forEach(function (s) { porSSParcial[s.os] = s; });
+    var itensParcial = [], ignoradasParcial = 0;
+    parsed.linhas.forEach(function (l) {
+      var existente = porSSParcial[l.ss];
+      if (ssIgnoradaPainel(l.ss)) { ignoradasParcial++; itensParcial.push({ el: elDaLinhaImport(l, existente), categoria: "ignoradas" }); }
+      else if (!existente) itensParcial.push({ el: elDaLinhaImport(l, null), categoria: "novas" });
+      else if (existente.done) itensParcial.push({ el: elDaLinhaImport(l, existente), categoria: "voltam" });
+      else itensParcial.push({ el: elDaLinhaImport(l, existente), categoria: "atualizadas" });
+    });
+    prev.innerHTML = previewPorElHTML(resumoPorElLocal(itensParcial)) + ignoradasPreviewHTML(ignoradasParcial) +
+      previewListHTML("SS prontas para importar (" + parsed.linhas.length + ")", parsed.linhas,
       function (r) { return "SS " + esc(r.ss) + " · " + esc(r.tipo) + " · tramitação " + esc(fmtDateTime(new Date(r.tramitacao).getTime())) + (r.localidade ? " · localidade " + esc(locLabel(r.localidade)) : ""); },
       "Confira a lista antes de aplicar. Linhas sem SS, sem tipo ou sem tramitação válida são recusadas.") +
       (parsed.recusadas > 0 ? '<p style="margin:.5rem 0 0;font-size:.875rem;color:var(--danger);font-weight:600">' + parsed.recusadas + " linha(s) recusada(s) (sem SS, tipo, tramitação ou tipo sem prazo confirmado).</p>" : "") +
@@ -5988,6 +6164,8 @@ function doUploadApply() {
             var msg = "Executados aplicados: " + (res.concluidas || 0) + " concluídas agora, " +
               (res.jaConcluidas || 0) + " já estavam concluídas, " +
               (res.inseridas || 0) + " entraram já concluídas.";
+            if (res.revisao && res.revisao.length) msg += " Em revisão (não entraram, tipo sem prazo confirmado): " + res.revisao.length + ".";
+            if (res.ignoradas) msg += " Ignoradas (memória de exclusão): " + res.ignoradas + ".";
             if (res.recusadas) msg += " Recusadas: " + res.recusadas + ".";
             if (st) { st.textContent = msg; st.className = "cfg-status ok"; }
             limparUpload();
@@ -6030,6 +6208,7 @@ function doUploadApply() {
           if (res && res.ok) {
             var msg = "Planilha aplicada: " + (res.inseridas || 0) + " inseridas, " + (res.atualizadas || 0) + " atualizadas, " + (res.reabertas || 0) + " reabertas, " + (res.concluidas || 0) + " concluídas.";
             if (res.revisao && res.revisao.length) msg += " Em revisão (não concluídas): " + res.revisao.length + ".";
+            if (res.ignoradas) msg += " Ignoradas (memória de exclusão): " + res.ignoradas + ".";
             if (res.recusadas) msg += " Recusadas: " + res.recusadas + ".";
             if (st) { st.textContent = msg; st.className = "cfg-status ok"; }
             limparUpload();
@@ -6049,6 +6228,7 @@ function doUploadApply() {
     if (btn) btn.disabled = false;
     if (res && res.ok) {
       var msg = "Importação aplicada: " + (res.inseridas || 0) + " inseridas, " + (res.atualizadas || 0) + " atualizadas, " + (res.reabertas || 0) + " reabertas.";
+      if (res.ignoradas) msg += " Ignoradas (memória de exclusão): " + res.ignoradas + ".";
       if (res.recusadas && res.recusadas.length) msg += " Recusadas: " + res.recusadas.length + ".";
       if (st) { st.textContent = msg; st.className = "cfg-status ok"; }
       limparUpload();
@@ -6699,6 +6879,7 @@ $("reconBtn").addEventListener("click", reconciliar);
 $("elLoteSaveBtn").addEventListener("click", saveElLotes);
 $("cutRulesSaveBtn").addEventListener("click", saveCutRules);
 $("avisoAddBtn").addEventListener("click", addAviso);
+$("ssIgnoradasLimparBtn").addEventListener("click", limparSsIgnoradas);
 $("uploadPreviewBtn").addEventListener("click", doUploadPreview);
 $("uploadApplyBtn").addEventListener("click", doUploadApply);
 $("uploadFile").addEventListener("change", function () {
